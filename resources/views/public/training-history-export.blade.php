@@ -10,7 +10,7 @@
     <meta http-equiv="Expires" content="0">
 
     <title>Ekspor Riwayat Pelatihan - {{ $participant->name }} | ARTA</title>
-
+   @include('partials.favicon')
     <style>
         * {
             box-sizing: border-box;
@@ -378,7 +378,14 @@
         <div>Pratinjau dokumen riwayat pelatihan peserta.</div>
 
         <div class="toolbar-actions">
-            <a href="{{ route('public.training-history') }}" class="btn">Kembali</a>
+            {{-- Kembali ke halaman hasil (/riwayat-pelatihan/hasil).
+                 Jika datang dari halaman hasil, pakai history.back() agar halaman
+                 tampil persis seperti sebelumnya. Jika tidak, buka URL hasil langsung. --}}
+            <a href="{{ url('/riwayat-pelatihan/hasil') }}"
+               class="btn"
+               onclick="if (document.referrer.indexOf('/riwayat-pelatihan/hasil') !== -1) { history.back(); return false; }">
+                Kembali
+            </a>
 
             <button type="button" class="btn btn-print" onclick="window.print()">
                 Cetak / Simpan PDF

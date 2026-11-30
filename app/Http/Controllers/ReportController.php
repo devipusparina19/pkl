@@ -25,6 +25,9 @@ class ReportController extends Controller
     public const EXPORT_SUMMARY = 'summary';
     public const EXPORT_FULL = 'full';
 
+    /** Kolom peserta yang boleh dipakai untuk daftar opsi filter. */
+    private const OPTION_COLUMNS = ['province', 'district', 'institution'];
+
     private const TRAINING_EXTRA_FIELDS = [
         'organizer'     => 'Penyelenggara',
         'penyelenggara' => 'Penyelenggara',
@@ -47,6 +50,14 @@ class ReportController extends Controller
 
     /* ============================================================
      | HALAMAN LAPORAN
+     | Filter WAJIB : tahun
+     | Filter opsional: kategori pelatihan (default: Semua Kategori),
+     |                  provinsi, kabupaten/kota, instansi, keikutsertaan, pencarian
+     | Keterikatan   : tahun > kategori > provinsi > kab/kota > instansi
+     |
+     | Filter boleh berhenti di mana saja (mis. hanya tahun).
+     | Pilihan yang tidak valid lagi dikosongkan otomatis.
+     | Instansi hanya muncul setelah kab/kota dipilih.
      * ============================================================ */
 
     public function index(Request $request)
@@ -56,21 +67,38 @@ class ReportController extends Controller
 
         $filters = $this->filtersFrom($request, $year);
 
-        $districts = Participant::query()
-            ->whereNotNull('district')
-            ->whereRaw("TRIM(district) != ''")
-            ->selectRaw('TRIM(district) AS name')
-            ->distinct()
-            ->orderBy('name')
-            ->pluck('name');
+        // Kategori hanya yang punya kegiatan pada tahun terpilih.
+        $categories = $this->categoriesForYear($year);
 
-        $institutions = Participant::query()
-            ->whereNotNull('institution')
-            ->whereRaw("TRIM(institution) != ''")
-            ->selectRaw('TRIM(institution) AS name')
-            ->distinct()
-            ->orderBy('name')
-            ->pluck('name');
+        // Kategori: kosong (null) = SEMUA kategori.
+        // Bila kategori yang dipilih tidak ada di tahun ini, kembali ke semua kategori.
+        $categoryValid = $filters['category'] === null
+            || $categories->contains(fn ($c) => (int) $c->id === (int) $filters['category']);
+
+        if (!$categoryValid) {
+            $filters['category'] = null;
+        }
+
+        // Opsi bertingkat: provinsi > kab/kota > instansi (hanya yang ada datanya).
+        // Dihitung berurutan; pilihan yang tidak valid dikosongkan sebelum
+        // dipakai untuk menghitung opsi di bawahnya.
+        $provinces = $this->participantOptions($filters, 'province');
+
+        if ($filters['province'] !== '' && !$provinces->contains($filters['province'])) {
+            $filters['province'] = '';
+        }
+
+        $districts = $this->participantOptions($filters, 'district');
+
+        if ($filters['district'] !== '' && !$districts->contains($filters['district'])) {
+            $filters['district'] = '';
+        }
+
+        $institutions = $this->participantOptions($filters, 'institution');
+
+        if ($filters['institution'] !== '' && !$institutions->contains($filters['institution'])) {
+            $filters['institution'] = '';
+        }
 
         $participants = $this->participantQuery($filters)
             ->paginate(15)
@@ -81,10 +109,14 @@ class ReportController extends Controller
             [
                 'year'              => $year,
                 'years'             => $years,
+                'categories'        => $categories,
+                'categoryFilter'    => $filters['category'] !== null ? (string) $filters['category'] : '',
+                'provinceFilter'    => $filters['province'],
                 'minimum'           => $filters['minimum'],   // null = semua
                 'search'            => $filters['search'],
                 'districtFilter'    => $filters['district'],
                 'institutionFilter' => $filters['institution'],
+                'provinces'         => $provinces,
                 'districts'         => $districts,
                 'institutions'      => $institutions,
                 'participants'      => $participants,
@@ -187,8 +219,8 @@ class ReportController extends Controller
      | DATA LAPORAN
      | Digunakan halaman, Excel, dan PDF.
      | Semua angka berasal dari historyQuery() sehingga ikut filter
-     | (kabupaten/kota, instansi, pencarian, dan jumlah keikutsertaan)
-     | dan selalu sinkron.
+     | (kategori, provinsi, kabupaten/kota, instansi, pencarian,
+     | dan jumlah keikutsertaan) dan selalu sinkron.
      * ============================================================ */
 
     private function summaryData(array $filters): array
@@ -196,12 +228,18 @@ class ReportController extends Controller
         $year = $filters['year'];
 
         // Total kegiatan: bila SALAH SATU filter peserta aktif
-        // (kabupaten/kota, instansi, pencarian, jumlah keikutsertaan),
+        // (provinsi, kabupaten/kota, instansi, pencarian, jumlah keikutsertaan),
         // hitung hanya kegiatan yang diikuti peserta yang lolos filter.
-        // Tanpa filter peserta: semua kegiatan pada tahun terpilih.
+        // Tanpa filter peserta: semua kegiatan pada tahun (dan kategori) terpilih.
         $totalTrainings = $this->hasParticipantFilter($filters)
             ? (int) $this->historyQuery($filters)->distinct()->count('trainings.id')
-            : Training::query()->whereYear('start_date', $year)->count();
+            : Training::query()
+                ->whereYear('start_date', $year)
+                ->when(
+                    $filters['category'] ?? null,
+                    fn ($q, $category) => $q->where('training_category_id', $category)
+                )
+                ->count();
 
         $totalTrainedParticipants = (int) $this->historyQuery($filters)
             ->distinct()
@@ -1095,6 +1133,8 @@ class ReportController extends Controller
                 'year'          => $filters['year'],
                 'minimum'       => $minimum,
                 'minimum_label' => $this->minimumLabel($filters),
+                'category'      => $this->categoryName($filters['category'] ?? null),
+                'province'      => $filters['province'] ?? '',
                 'district'      => $filters['district'],
                 'institution'   => $filters['institution'],
                 'search'        => $filters['search'],
@@ -1394,12 +1434,30 @@ class ReportController extends Controller
         return min(100, (int) $value);
     }
 
+    /**
+     * Membaca filter kategori pelatihan (training_category_id).
+     * Kosong / "all" / bukan angka => null (SEMUA kategori).
+     * Nilai "none" dari panel rincian ditangani khusus oleh scopedQuery().
+     */
+    private function resolveCategory(Request $request): ?int
+    {
+        $value = $request->input('category_id');
+
+        if (!is_numeric($value) || (int) $value < 1) {
+            return null;
+        }
+
+        return (int) $value;
+    }
+
     private function filtersFrom(
         Request $request,
         int $year
     ): array {
         return [
             'year'        => $year,
+            'category'    => $this->resolveCategory($request),
+            'province'    => trim((string) $request->input('province', '')),
             'search'      => trim((string) $request->input('search', '')),
             'district'    => trim((string) $request->input('district', '')),
             'institution' => trim((string) $request->input('institution', '')),
@@ -1409,21 +1467,107 @@ class ReportController extends Controller
 
     /**
      * Apakah ada filter yang menyempitkan PESERTA
-     * (kabupaten/kota, instansi, pencarian, atau jumlah keikutsertaan).
+     * (provinsi, kabupaten/kota, instansi, pencarian, atau jumlah keikutsertaan).
      * Dipakai agar semua angka laporan, termasuk total kegiatan,
      * mengikuti filter yang sama.
      */
     private function hasParticipantFilter(array $filters): bool
     {
         return ($filters['search'] ?? '') !== ''
+            || ($filters['province'] ?? '') !== ''
             || ($filters['district'] ?? '') !== ''
             || ($filters['institution'] ?? '') !== ''
             || ($filters['minimum'] ?? null) !== null;
     }
 
+    /** Kategori yang punya kegiatan pada tahun terpilih (untuk filter kategori). */
+    private function categoriesForYear(int $year)
+    {
+        return DB::table('trainings')
+            ->join(
+                'training_categories',
+                'training_categories.id',
+                '=',
+                'trainings.training_category_id'
+            )
+            ->whereYear('trainings.start_date', $year)
+            ->select('training_categories.id', 'training_categories.name')
+            ->distinct()
+            ->orderBy('training_categories.name')
+            ->get();
+    }
+
+    private function categoryName(?int $categoryId): string
+    {
+        if (!$categoryId) {
+            return '';
+        }
+
+        return (string) (DB::table('training_categories')
+            ->where('id', $categoryId)
+            ->value('name') ?? '');
+    }
+
+    /**
+     * Opsi filter bertingkat untuk kolom peserta (province | district | institution).
+     * Hanya nilai yang ADA datanya pada tahun + kategori terpilih
+     * (atau semua kategori bila tidak dipilih), dan
+     * menyesuaikan filter di atasnya:
+     *   provinsi > kab/kota > instansi
+     *
+     * Instansi hanya muncul setelah kab/kota dipilih
+     * (mis. "Puskesmas Tala" hanya muncul saat Kab. Tala dipilih).
+     */
+    private function participantOptions(array $filters, string $column)
+    {
+        if (!in_array($column, self::OPTION_COLUMNS, true)) {
+            return collect();
+        }
+
+        // Instansi terikat ke kab/kota: tanpa kab/kota, daftar dikosongkan.
+        if ($column === 'institution' && ($filters['district'] ?? '') === '') {
+            return collect();
+        }
+
+        $query = DB::table('participants')
+            ->join(
+                'training_histories',
+                'training_histories.participant_id',
+                '=',
+                'participants.id'
+            )
+            ->join(
+                'trainings',
+                'trainings.id',
+                '=',
+                'training_histories.training_id'
+            )
+            ->whereYear('trainings.start_date', $filters['year']);
+
+        if (!empty($filters['category'])) {
+            $query->where('trainings.training_category_id', $filters['category']);
+        }
+
+        if (in_array($column, ['district', 'institution'], true) && ($filters['province'] ?? '') !== '') {
+            $query->whereRaw('TRIM(participants.province) = ?', [$filters['province']]);
+        }
+
+        if ($column === 'institution' && ($filters['district'] ?? '') !== '') {
+            $query->whereRaw('TRIM(participants.district) = ?', [$filters['district']]);
+        }
+
+        return $query
+            ->whereNotNull("participants.{$column}")
+            ->whereRaw("TRIM(participants.{$column}) != ''")
+            ->selectRaw("TRIM(participants.{$column}) AS name")
+            ->distinct()
+            ->orderBy('name')
+            ->pluck('name');
+    }
+
     /**
      * Subquery dasar: tiap peserta + berapa KEGIATAN berbeda yang ia ikuti
-     * pada tahun terpilih (sesuai filter wilayah/instansi/pencarian).
+     * pada tahun terpilih (sesuai filter kategori/wilayah/instansi/pencarian).
      * COUNT(DISTINCT trainings.id) mencegah hitung ganda pada kegiatan sama.
      * Filter jumlah keikutsertaan sengaja DIABAIKAN di sini agar tidak melingkar.
      */
@@ -1480,6 +1624,12 @@ class ReportController extends Controller
         $query = DB::table('trainings')
             ->whereYear('trainings.start_date', $filters['year']);
 
+        // Filter kategori (berlaku untuk seluruh komponen laporan).
+        // Kosong = semua kategori, jadi tidak ada pembatasan.
+        if (!empty($filters['category'])) {
+            $query->where('trainings.training_category_id', (int) $filters['category']);
+        }
+
         if ($includeEmpty && !$hasParticipantFilter) {
             $query
                 ->leftJoin(
@@ -1508,6 +1658,13 @@ class ReportController extends Controller
                     '=',
                     'training_histories.participant_id'
                 );
+        }
+
+        if (($filters['province'] ?? '') !== '') {
+            $query->whereRaw(
+                'TRIM(participants.province) = ?',
+                [$filters['province']]
+            );
         }
 
         if ($filters['district'] !== '') {
@@ -1567,16 +1724,13 @@ class ReportController extends Controller
             );
         }
 
+        // Angka sudah ditangani historyQuery() lewat $filters['category'].
+        // Di sini hanya kasus khusus "none" (kegiatan tanpa kategori).
         if ($request->filled('category_id')) {
             $categoryId = (string) $request->input('category_id');
 
             if ($categoryId === 'none') {
                 $query->whereNull('trainings.training_category_id');
-            } else {
-                $query->where(
-                    'trainings.training_category_id',
-                    (int) $categoryId
-                );
             }
         }
 

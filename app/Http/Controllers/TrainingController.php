@@ -22,18 +22,86 @@ class TrainingController extends Controller
     private const TEMPLATE_FILE = 'Template_Arta.xlsx';
 
     /**
-     * Menampilkan daftar pelatihan, pencarian, dan filter tahun.
+     * Parameter filter daftar pelatihan yang dipertahankan
+     * saat kembali ke halaman daftar (setelah edit / hapus).
+     */
+    private const LIST_FILTERS = [
+        'search',
+        'year',
+        'training_name',
+        'province',
+        'district',
+        'funding_source',
+    ];
+
+    /**
+     * Urutan keterikatan filter daftar pelatihan.
+     * Filter di kiri mengikat filter di kanan; filter boleh dilewati.
+     */
+    private const FILTER_ORDER = [
+        'year',
+        'training_name',
+        'province',
+        'district',
+        'funding_source',
+    ];
+
+    /**
+     * Menampilkan daftar pelatihan, pencarian, dan filter berantai.
+     *
+     * Urutan keterikatan: Tahun > Nama Pelatihan > Provinsi > Kab/Kota > Sumber Dana.
+     * Opsi tiap dropdown hanya berisi nilai yang ada datanya sesuai filter di sebelah kirinya.
+     * Pilihan yang tidak valid lagi (mis. setelah provinsi diganti) dikosongkan otomatis.
+     *
+     * Provinsi dan Kab/Kota mengacu pada asal peserta (participants)
+     * pada pelatihan tersebut, sama dengan Dashboard Publik dan Laporan.
      */
     public function index(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
         $year = $request->input('year', '');
 
+        $trainingName = trim((string) $request->input('training_name', ''));
+        $province = trim((string) $request->input('province', ''));
+        $district = trim((string) $request->input('district', ''));
+        $fundingSource = trim((string) $request->input('funding_source', ''));
+
         // Mengambil tahun aktif dari Master Data.
         $years = TrainingYear::query()
             ->where('is_active', true)
             ->orderByDesc('year')
             ->pluck('year');
+
+        // Opsi bertingkat + bersihkan pilihan yang tidak valid.
+        $filters = [
+            'year'           => ($year !== '' && ctype_digit((string) $year)) ? (int) $year : '',
+            'training_name'  => $trainingName,
+            'province'       => $province,
+            'district'       => $district,
+            'funding_source' => $fundingSource,
+        ];
+
+        $options = [];
+
+        foreach (['training_name', 'province', 'district', 'funding_source'] as $field) {
+            $options[$field] = $this->filterValues($field, $filters);
+
+            $current = trim((string) ($filters[$field] ?? ''));
+
+            if ($current !== '' && !$options[$field]->contains($current)) {
+                $filters[$field] = '';
+            }
+        }
+
+        $trainingName = $filters['training_name'];
+        $province = $filters['province'];
+        $district = $filters['district'];
+        $fundingSource = $filters['funding_source'];
+
+        $trainingNames = $options['training_name'];
+        $provinces = $options['province'];
+        $districts = $options['district'];
+        $fundingSources = $options['funding_source'];
 
         // Mengambil data pelatihan.
         $trainings = Training::query()
@@ -60,6 +128,32 @@ class TrainingController extends Controller
                     $query->whereYear('start_date', (int) $year);
                 }
             )
+            ->when($trainingName !== '', function ($query) use ($trainingName) {
+                $query->whereRaw('TRIM(name) = ?', [$trainingName]);
+            })
+            ->when($fundingSource !== '', function ($query) use ($fundingSource) {
+                $query->whereRaw('TRIM(funding_source) = ?', [$fundingSource]);
+            })
+            ->when(
+                $province !== '' || $district !== '',
+                function ($query) use ($province, $district) {
+                    // Pelatihan yang punya peserta dari provinsi / kab/kota terpilih.
+                    $query->whereExists(function ($sub) use ($province, $district) {
+                        $sub->select(DB::raw(1))
+                            ->from('training_histories as th')
+                            ->join('participants as p', 'p.id', '=', 'th.participant_id')
+                            ->whereColumn('th.training_id', 'trainings.id')
+                            ->when(
+                                $province !== '',
+                                fn ($q) => $q->whereRaw('TRIM(p.province) = ?', [$province])
+                            )
+                            ->when(
+                                $district !== '',
+                                fn ($q) => $q->whereRaw('TRIM(p.district) = ?', [$district])
+                            );
+                    });
+                }
+            )
             ->orderByDesc('start_date')
             ->orderByDesc('id')
             ->paginate(10)
@@ -69,8 +163,100 @@ class TrainingController extends Controller
             'trainings',
             'search',
             'year',
-            'years'
+            'years',
+            'trainingName',
+            'trainingNames',
+            'province',
+            'provinces',
+            'district',
+            'districts',
+            'fundingSource',
+            'fundingSources'
         ));
+    }
+
+    /**
+     * Daftar nilai unik untuk satu filter, dibatasi oleh filter di sebelah kirinya
+     * (urutan: tahun > nama pelatihan > provinsi > kab/kota > sumber dana).
+     *
+     * - Nama pelatihan & sumber dana diambil dari tabel trainings.
+     * - Provinsi & kab/kota diambil dari asal peserta pada pelatihan tersebut.
+     * - Sumber dana ikut menyempit bila provinsi / kab/kota dipilih, sehingga
+     *   kab/kota yang hanya memakai APBD dan APBN hanya menampilkan dua itu.
+     */
+    private function filterValues(string $field, array $filters)
+    {
+        $columns = [
+            'training_name'  => 'trainings.name',
+            'province'       => 'p.province',
+            'district'       => 'p.district',
+            'funding_source' => 'trainings.funding_source',
+        ];
+
+        if (!isset($columns[$field])) {
+            return collect();
+        }
+
+        $scope = [];
+        $position = array_search($field, self::FILTER_ORDER, true);
+
+        foreach (array_slice(self::FILTER_ORDER, 0, $position) as $key) {
+            $value = trim((string) ($filters[$key] ?? ''));
+
+            if ($value !== '') {
+                $scope[$key] = $value;
+            }
+        }
+
+        $needParticipants = in_array($field, ['province', 'district'], true)
+            || isset($scope['province'])
+            || isset($scope['district']);
+
+        $query = DB::table('trainings');
+
+        if ($needParticipants) {
+            $query
+                ->join('training_histories as th', 'th.training_id', '=', 'trainings.id')
+                ->join('participants as p', 'p.id', '=', 'th.participant_id');
+        }
+
+        if (isset($scope['year'])) {
+            $query->whereYear('trainings.start_date', (int) $scope['year']);
+        }
+
+        if (isset($scope['training_name'])) {
+            $query->whereRaw('TRIM(trainings.name) = ?', [$scope['training_name']]);
+        }
+
+        if (isset($scope['province'])) {
+            $query->whereRaw('TRIM(p.province) = ?', [$scope['province']]);
+        }
+
+        if (isset($scope['district'])) {
+            $query->whereRaw('TRIM(p.district) = ?', [$scope['district']]);
+        }
+
+        $column = $columns[$field];
+
+        return $query
+            ->whereNotNull($column)
+            ->whereRaw("TRIM({$column}) != ''")
+            ->selectRaw("TRIM({$column}) AS name")
+            ->distinct()
+            ->orderBy('name')
+            ->pluck('name')
+            ->values();
+    }
+
+    /**
+     * Parameter filter daftar yang sedang aktif (untuk redirect).
+     */
+    private function listQuery(Request $request): array
+    {
+        return array_filter(
+            $request->only(self::LIST_FILTERS),
+            fn ($value) => $value !== null && $value !== ''
+        );
     }
 
     /**
@@ -423,10 +609,7 @@ class TrainingController extends Controller
         $training->update($validated);
 
         return redirect()
-            ->route('trainings.index', array_filter([
-                'search' => $request->query('search'),
-                'year' => $request->query('year'),
-            ]))
+            ->route('trainings.index', $this->listQuery($request))
             ->with('success', 'Data pelatihan berhasil diperbarui.');
     }
 
@@ -471,10 +654,7 @@ class TrainingController extends Controller
             report($e);
 
             return redirect()
-                ->route('trainings.index', array_filter([
-                    'search' => $request->query('search'),
-                    'year' => $request->query('year'),
-                ]))
+                ->route('trainings.index', $this->listQuery($request))
                 ->with(
                     'error',
                     'Pelatihan gagal dihapus. Tidak ada data yang berubah, silakan coba lagi.'
@@ -486,10 +666,7 @@ class TrainingController extends Controller
             : "Pelatihan \"{$trainingName}\" berhasil dihapus.";
 
         return redirect()
-            ->route('trainings.index', array_filter([
-                'search' => $request->query('search'),
-                'year' => $request->query('year'),
-            ]))
+            ->route('trainings.index', $this->listQuery($request))
             ->with('success', $message);
     }
 

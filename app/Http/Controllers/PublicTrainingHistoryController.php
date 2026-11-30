@@ -87,7 +87,7 @@ class PublicTrainingHistoryController extends Controller
                 ->withInput()
                 ->with(
                     'lookup_error',
-                    'Data peserta tidak ditemukan. Pastikan NIK yang dimasukkan sesuai dengan data yang terdaftar di SIRAPIK.'
+                    'Data peserta tidak ditemukan. Pastikan NIK yang dimasukkan sesuai dengan data yang terdaftar di ARTA.'
                 );
         }
 

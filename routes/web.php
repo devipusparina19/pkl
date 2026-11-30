@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PublicDashboardController;
 use App\Http\Controllers\ParticipantController;
 use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\ImportController;
@@ -23,10 +24,10 @@ use App\Http\Controllers\SuperAdmin\PasswordResetRequestController;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', [DashboardController::class, 'publicIndex'])
+Route::get('/', [PublicDashboardController::class, 'index'])
     ->name('public.dashboard');
 
-Route::get('/dashboard-publik', [DashboardController::class, 'publicIndex'])
+Route::get('/dashboard-publik', [PublicDashboardController::class, 'index'])
     ->name('public.dashboard.alternate');
 
 /*
@@ -111,7 +112,7 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:5,1')
         ->name('login.store');
 
-            Route::get('/lupa-password', [PasswordRecoveryController::class, 'create'])
+    Route::get('/lupa-password', [PasswordRecoveryController::class, 'create'])
         ->name('password.forgot');
 
     Route::post('/lupa-password', [PasswordRecoveryController::class, 'store'])
@@ -337,7 +338,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
                 ->whereNumber('user')
                 ->name('users.destroy');
 
-                        Route::get('/password-resets', [PasswordResetRequestController::class, 'index'])
+            Route::get('/password-resets', [PasswordResetRequestController::class, 'index'])
                 ->name('password-resets.index');
 
             Route::post('/password-resets/{passwordReset}/approve', [PasswordResetRequestController::class, 'approve'])

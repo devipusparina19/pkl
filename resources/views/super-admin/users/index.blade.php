@@ -397,7 +397,7 @@
                     <h2 class="section-heading" id="list-title">Daftar akun pengguna</h2>
 
                     <p class="section-description">
-                        Informasi seluruh akun yang terdaftar dalam sistem SIRAPIK.
+                        Informasi seluruh akun yang terdaftar dalam sistem ARTA.
                     </p>
                 </div>
 
@@ -410,7 +410,7 @@
             <div class="table-responsive">
                 <table class="users-table">
                     <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
-                        Daftar akun pengguna SIRAPIK
+                        Daftar akun pengguna ARTA
                     </caption>
                     <thead>
                         <tr>

@@ -14,6 +14,10 @@ class ParticipantController extends Controller
 {
     /**
      * Menampilkan daftar peserta.
+     *
+     * Filter berantai: Tahun > Provinsi > Kabupaten/Kota.
+     * Provinsi dan Kabupaten/Kota hanya berisi nilai yang tercatat pada
+     * data peserta (pada tahun terpilih, bila tahun dipilih).
      */
     public function index(Request $request)
     {
@@ -76,22 +80,29 @@ class ParticipantController extends Controller
             : null;
 
         /*
-         * Mengambil daftar Kabupaten/Kota/Mitra
-         * dari master data District yang aktif.
+         * Filter Provinsi.
+         * Hanya provinsi yang tercatat pada peserta di tahun terpilih.
+         * Nilai yang tidak tersedia diabaikan.
          */
-        $districts = District::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->pluck('name')
-            ->filter(fn ($name) => trim((string) $name) !== '')
-            ->unique()
-            ->values();
+        $provinces = $this->participantOptions('province', $selectedYear);
+
+        $province = trim((string) $request->query('province', ''));
+
+        if ($province !== '' && !$provinces->contains($province)) {
+            $province = '';
+        }
 
         /*
          * Filter Kabupaten/Kota/Mitra.
-         * Pilihan yang tidak terdaftar di master aktif
-         * tidak diterapkan sebagai filter.
+         * Terikat ke tahun dan provinsi yang dipilih: hanya nama
+         * kab/kota yang tercatat pada peserta tersebut.
          */
+        $districts = $this->participantOptions(
+            'district',
+            $selectedYear,
+            $province
+        );
+
         $districtFilter = trim(
             (string) $request->query('district', '')
         );
@@ -129,6 +140,19 @@ class ParticipantController extends Controller
         );
 
         /*
+         * Filter berdasarkan Provinsi.
+         */
+        if (
+            $province !== '' &&
+            Schema::hasColumn('participants', 'province')
+        ) {
+            $participantsQuery->where(
+                'province',
+                $province
+            );
+        }
+
+        /*
          * Filter berdasarkan Kabupaten/Kota/Mitra.
          */
         if (
@@ -153,6 +177,7 @@ class ParticipantController extends Controller
                         'nip',
                         'institution',
                         'district',
+                        'province',
                         'profession',
                         'email',
                         'phone',
@@ -193,10 +218,58 @@ class ParticipantController extends Controller
             'years',
             'selectedYear',
             'yearFilter',
+            'provinces',
+            'province',
             'districts',
             'districtFilter',
             'sort'
         ));
+    }
+
+    /**
+     * Daftar nilai unik kolom peserta (province / district)
+     * yang benar-benar tercatat pada data peserta.
+     *
+     * - Bila $year diisi: hanya peserta yang punya riwayat pelatihan pada tahun itu.
+     * - Bila $province diisi (khusus district): hanya kab/kota pada provinsi itu.
+     */
+    private function participantOptions(
+        string $column,
+        ?string $year = null,
+        string $province = ''
+    ) {
+        if (
+            !in_array($column, ['province', 'district'], true) ||
+            !Schema::hasColumn('participants', $column)
+        ) {
+            return collect();
+        }
+
+        $query = Participant::query()
+            ->whereNotNull($column)
+            ->whereRaw("TRIM({$column}) != ''");
+
+        if ($year) {
+            $query->whereHas(
+                'histories.training',
+                fn ($trainingQuery) => $trainingQuery->whereYear('start_date', $year)
+            );
+        }
+
+        if (
+            $column === 'district' &&
+            $province !== '' &&
+            Schema::hasColumn('participants', 'province')
+        ) {
+            $query->whereRaw('TRIM(province) = ?', [$province]);
+        }
+
+        return $query
+            ->selectRaw("TRIM({$column}) AS name")
+            ->distinct()
+            ->orderBy('name')
+            ->pluck('name')
+            ->values();
     }
 
     /**

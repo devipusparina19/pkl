@@ -295,6 +295,7 @@
                             <td data-label="Aksi">
                                 <div class="md-row-actions">
 
+                                    {{-- EDIT (biru) --}}
                                     <a href="{{ route('super-admin.master-data.edit', [
                                             'category' => $category,
                                             'id' => $item->id,
@@ -305,6 +306,7 @@
                                         Edit
                                     </a>
 
+                                    {{-- STATUS (kuning = nonaktifkan, hijau = aktifkan) --}}
                                     <form method="POST"
                                           action="{{ route('super-admin.master-data.status', [
                                               'category' => $category,
@@ -313,16 +315,22 @@
                                         @csrf
                                         @method('PATCH')
 
-                                        <button type="submit" class="md-action md-action-status">
-                                            <svg class="i" aria-hidden="true"><use href="#i-power"/></svg>
-                                            @if ($item->is_active)
+                                        @if ($item->is_active)
+                                            <button type="submit" class="md-action md-action-deactivate"
+                                                    aria-label="Nonaktifkan data">
+                                                <svg class="i" aria-hidden="true"><use href="#i-power"/></svg>
                                                 Nonaktifkan
-                                            @else
+                                            </button>
+                                        @else
+                                            <button type="submit" class="md-action md-action-activate"
+                                                    aria-label="Aktifkan data">
+                                                <svg class="i" aria-hidden="true"><use href="#i-power"/></svg>
                                                 Aktifkan
-                                            @endif
-                                        </button>
+                                            </button>
+                                        @endif
                                     </form>
 
+                                    {{-- HAPUS (merah) --}}
                                     <form method="POST"
                                           action="{{ route('super-admin.master-data.destroy', [
                                               'category' => $category,
@@ -424,6 +432,9 @@
         --ok: #0F6B4A;
         --ok-bg: #E8F6EF;
         --ok-line: #B7E2CC;
+        --warn: #8A5A12;
+        --warn-bg: #FFF4E3;
+        --warn-line: #EBCF9B;
         --danger: #A3202F;
         --danger-bg: #FFF1F2;
         --danger-line: #F2BCC3;
@@ -676,10 +687,20 @@
     .md-action:hover { transform: translateY(-2px); }
     .md-action:active { transform: scale(.97); }
     .md-action .i { font-size: 15px; }
+
+    /* Edit — biru */
     .md-action-edit { color: var(--royal); border-color: #C5D6F5; }
     .md-action-edit:hover { color: #fff; background: var(--royal); border-color: var(--royal); }
-    .md-action-status { color: #4B5E75; border-color: var(--border); }
-    .md-action-status:hover { color: var(--navy); background: var(--ice); border-color: #c5d3e4; }
+
+    /* Nonaktifkan — kuning */
+    .md-action-deactivate { color: var(--warn); border-color: var(--warn-line); }
+    .md-action-deactivate:hover { color: #fff; background: #A97808; border-color: #A97808; }
+
+    /* Aktifkan — hijau */
+    .md-action-activate { color: var(--ok); border-color: var(--ok-line); }
+    .md-action-activate:hover { color: #fff; background: var(--ok); border-color: var(--ok); }
+
+    /* Hapus — merah */
     .md-action-delete { color: var(--danger); border-color: var(--danger-line); }
     .md-action-delete:hover { color: #fff; background: var(--danger); border-color: var(--danger); }
 

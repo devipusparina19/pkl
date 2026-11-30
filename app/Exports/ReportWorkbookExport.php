@@ -36,8 +36,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * Kop surat dan logo sama dengan hasil ekspor PDF.
  *
  * Payload (disiapkan ReportController::workbookPayload):
- *  meta     : year, minimum, minimum_label?, district, institution, search,
- *             type?, type_label?, title?
+ *  meta     : year, minimum, minimum_label?, category, province, district,
+ *             institution, search, type?, type_label?, title?
  *  kpis     : [[label, value], ...]
  *  tables   : tabel Bagian I
  *  insights : [kalimat analisis, ...]
@@ -450,8 +450,12 @@ class ReportWorkbookExport extends DefaultValueBinder implements
             $items[] = ['Jenis Ekspor', $m['type_label']];
         }
 
+        // Urutan filter sama dengan halaman laporan:
+        // Tahun, Kategori, Provinsi, Kabupaten/Kota, Instansi, Keikutsertaan, Pencarian.
         $items[] = ['Tahun Pelatihan', (string) ($m['year'] ?? '-')];
         $items[] = ['Tanggal dan Waktu Ekspor', $exported];
+        $items[] = ['Kategori Pelatihan', ($m['category'] ?? '') !== '' ? $m['category'] : 'Semua kategori'];
+        $items[] = ['Provinsi', ($m['province'] ?? '') !== '' ? $m['province'] : 'Semua provinsi'];
         $items[] = ['Kabupaten/Kota', ($m['district'] ?? '') !== '' ? $m['district'] : 'Semua kabupaten/kota'];
         $items[] = ['Instansi', ($m['institution'] ?? '') !== '' ? $m['institution'] : 'Semua instansi'];
         $items[] = ['Keikutsertaan', $participation];

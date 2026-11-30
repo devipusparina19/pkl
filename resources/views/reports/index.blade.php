@@ -101,6 +101,7 @@ html.rp-lock{overflow:hidden}
 .rp-field input::placeholder{color:#7a8aa0}
 .rp-field input:hover,.rp-field select:hover{border-color:#c5d3e4}
 .rp-field input:focus,.rp-field select:focus{outline:none;background:#fff;border-color:var(--electric);box-shadow:0 0 0 4px rgba(52,120,246,.16)}
+.rp-field select:disabled{opacity:.6;cursor:not-allowed}
 .rp-filter-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;height:50px}
 
 /* KPI */
@@ -423,6 +424,8 @@ html.rp-lock{overflow:hidden}
     $frequencyRecap = collect($frequencyRecap ?? []);
 
     $years = collect($years ?? []);
+    $categories = collect($categories ?? []);
+    $provinces = collect($provinces ?? []);
     $districts = collect($districts ?? []);
     $institutions = collect($institutions ?? []);
     $participants = $participants ?? collect();
@@ -463,6 +466,12 @@ html.rp-lock{overflow:hidden}
     $districtFilter = (string) ($districtFilter ?? request('district', ''));
     $institutionFilter = (string) ($institutionFilter ?? request('institution', ''));
 
+    // Filter kategori (opsional, kosong = Semua Kategori) dan provinsi (opsional).
+    // Nilai sudah dibersihkan controller: pilihan yang tidak valid dikosongkan.
+    $categoryFilter = (string) ($categoryFilter ?? request('category_id', ''));
+    $provinceFilter = (string) ($provinceFilter ?? request('province', ''));
+    $categoryLabel = optional($categories->first(fn ($c) => (string) $c->id === $categoryFilter))->name;
+
     $totalTrainings = (int) ($totalTrainings ?? 0);
     $totalTrainedParticipants = (int) ($totalTrainedParticipants ?? 0);
     $totalParticipations = (int) ($totalParticipations ?? 0);
@@ -485,8 +494,10 @@ html.rp-lock{overflow:hidden}
     // Filter aktif ikut dikirim ke panel rincian agar angka selalu sinkron.
     $baseParams = [
         'year' => $year,
+        'category_id' => $categoryFilter,
         'minimum' => $minimum,
         'search' => $search,
+        'province' => $provinceFilter,
         'district' => $districtFilter,
         'institution' => $institutionFilter,
     ];
@@ -537,13 +548,15 @@ html.rp-lock{overflow:hidden}
     // Ringkasan filter aktif untuk dialog ekspor.
     $exportFilterText = collect([
         'Tahun ' . $year,
+        $categoryLabel ? 'Kategori ' . $categoryLabel : 'Semua kategori',
         $minimumLabel,
+        $provinceFilter !== '' ? $provinceFilter : null,
         $districtFilter !== '' ? $districtFilter : null,
         $institutionFilter !== '' ? $institutionFilter : null,
         $search !== '' ? 'Kata kunci "' . $search . '"' : null,
     ])->filter()->implode(' · ');
 
-    $filtersActive = !$isAll || $districtFilter !== '' || $institutionFilter !== '' || $search !== '';
+    $filtersActive = !$isAll || $provinceFilter !== '' || $districtFilter !== '' || $institutionFilter !== '' || $search !== '';
 
     /* ------------------------------------------------------------------
        RINGKASAN EKSEKUTIF
@@ -567,7 +580,7 @@ html.rp-lock{overflow:hidden}
 
     // Teks "N kali keikutsertaan" dihapus dari ringkasan.
     $conclusion = $totalTrainings > 0
-        ? 'Sesuai filter yang dipilih, tahun ' . $year . ' tercatat ' . $formatNumber($totalTrainings)
+        ? 'Sesuai filter yang dipilih, tahun ' . $year . ($categoryLabel ? ' (kategori ' . $categoryLabel . ')' : '') . ' tercatat ' . $formatNumber($totalTrainings)
             . ' kegiatan pelatihan yang diikuti ' . $formatNumber($totalTrainedParticipants)
             . ' peserta.'
             . ($fundingTop
@@ -651,7 +664,10 @@ html.rp-lock{overflow:hidden}
             </div>
         </header>
 
-        {{-- FILTER: selalu tampil, tidak disembunyikan --}}
+        {{-- FILTER: selalu tampil, tidak disembunyikan.
+             Wajib: Tahun. Opsional: Kategori (default Semua Kategori), Provinsi, Kab/Kota, Instansi, Keikutsertaan, Cari.
+             Keterikatan: Tahun > Kategori > Provinsi > Kab/Kota > Instansi (boleh berhenti di mana saja).
+             Instansi baru muncul setelah Kab/Kota dipilih. --}}
         <section class="rp-filterbox" id="filter" aria-labelledby="rpFilterTitle">
             <div class="rp-fb-head">
                 <h2 class="rp-fb-title" id="rpFilterTitle">
@@ -661,7 +677,13 @@ html.rp-lock{overflow:hidden}
 
                 <span class="rp-fb-chips" aria-label="Filter yang sedang aktif">
                     <span class="rp-chip">Tahun {{ $year }}</span>
+                    @if ($categoryLabel)
+                        <span class="rp-chip">{{ $categoryLabel }}</span>
+                    @else
+                        <span class="rp-chip">Semua Kategori</span>
+                    @endif
                     <span class="rp-chip">{{ $minimumLabel }}</span>
+                    @if ($provinceFilter !== '') <span class="rp-chip">{{ $provinceFilter }}</span> @endif
                     @if ($districtFilter !== '') <span class="rp-chip">{{ $districtFilter }}</span> @endif
                     @if ($institutionFilter !== '') <span class="rp-chip">{{ $institutionFilter }}</span> @endif
                     @if ($search !== '') <span class="rp-chip">Kata kunci: {{ $search }}</span> @endif
@@ -673,8 +695,8 @@ html.rp-lock{overflow:hidden}
                     <div class="rp-filter-grid">
 
                         <div class="rp-field">
-                            <label for="year">Tahun Pelatihan</label>
-                            <select id="year" name="year" required>
+                            <label for="year">Tahun Pelatihan <span aria-hidden="true">*</span></label>
+                            <select id="year" name="year" required data-cascade>
                                 @forelse ($years as $availableYear)
                                     <option value="{{ $availableYear }}" @selected((int) $year === (int) $availableYear)>{{ $availableYear }}</option>
                                 @empty
@@ -684,31 +706,51 @@ html.rp-lock{overflow:hidden}
                         </div>
 
                         <div class="rp-field">
-                            <label for="minimum">Jumlah Keikutsertaan</label>
-                            <select id="minimum" name="minimum">
-                                <option value="all" @selected($isAll)>Semua keikutsertaan</option>
-                                @foreach ([1, 2, 3, 4, 5, 10] as $value)
-                                    <option value="{{ $value }}" @selected(!$isAll && (int) $minimum === $value)>{{ $value }} kali</option>
+                            <label for="category">Kategori Pelatihan</label>
+                            <select id="category" name="category_id" data-cascade data-resets="province,district,institution" @disabled($categories->isEmpty())>
+                                <option value="all" @selected($categoryFilter === '')>Semua Kategori</option>
+                                @foreach ($categories as $item)
+                                    <option value="{{ $item->id }}" @selected((string) $item->id === $categoryFilter)>{{ $item->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="rp-field">
+                            <label for="province">Provinsi</label>
+                            <select id="province" name="province" data-cascade data-resets="district,institution">
+                                <option value="">Semua Provinsi</option>
+                                @foreach ($provinces as $item)
+                                    <option value="{{ $item }}" @selected($provinceFilter === (string) $item)>{{ $item }}</option>
                                 @endforeach
                             </select>
                         </div>
 
                         <div class="rp-field">
                             <label for="district">Kabupaten/Kota</label>
-                            <select id="district" name="district">
+                            <select id="district" name="district" data-cascade data-resets="institution">
                                 <option value="">Semua Kabupaten/Kota</option>
-                                @foreach ($districts as $district)
-                                    <option value="{{ $district }}" @selected($districtFilter === (string) $district)>{{ $district }}</option>
+                                @foreach ($districts as $item)
+                                    <option value="{{ $item }}" @selected($districtFilter === (string) $item)>{{ $item }}</option>
                                 @endforeach
                             </select>
                         </div>
 
                         <div class="rp-field">
-                            <label for="institution">Instansi</label>
-                            <select id="institution" name="institution">
-                                <option value="">Semua Instansi</option>
-                                @foreach ($institutions as $institution)
-                                    <option value="{{ $institution }}" @selected($institutionFilter === (string) $institution)>{{ $institution }}</option>
+                            <label for="institution">Instansi / Unit Kerja</label>
+                            <select id="institution" name="institution" @disabled($districtFilter === '')>
+                                <option value="">{{ $districtFilter === '' ? 'Pilih kab/kota dulu' : 'Semua Instansi' }}</option>
+                                @foreach ($institutions as $item)
+                                    <option value="{{ $item }}" @selected($institutionFilter === (string) $item)>{{ $item }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="rp-field">
+                            <label for="minimum">Jumlah Keikutsertaan</label>
+                            <select id="minimum" name="minimum">
+                                <option value="all" @selected($isAll)>Semua keikutsertaan</option>
+                                @foreach ([1, 2, 3, 4, 5, 10] as $value)
+                                    <option value="{{ $value }}" @selected(!$isAll && (int) $minimum === $value)>{{ $value }} kali</option>
                                 @endforeach
                             </select>
                         </div>
@@ -1407,6 +1449,31 @@ html.rp-lock{overflow:hidden}
         }
     });
 
+    /* ---------- FILTER BERTINGKAT ----------
+       Tahun > Kategori > Provinsi > Kab/Kota > Instansi.
+       Ubah filter induk -> anak dikosongkan -> form dikirim ulang
+       agar opsi anak mengikuti pilihan induk. */
+    page.querySelectorAll('select[data-cascade]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            var form = select.form;
+            if (!form) return;
+
+            (select.getAttribute('data-resets') || '').split(',').forEach(function (name) {
+                name = name.trim();
+                if (!name) return;
+
+                var target = form.elements[name];
+                if (!target) return;
+
+                if (target.tagName === 'SELECT') target.selectedIndex = 0;
+                else target.value = '';
+            });
+
+            if (form.requestSubmit) form.requestSubmit();
+            else form.submit();
+        });
+    });
+
     /* ---------- PAGINATION LOKAL (mendukung pencarian & isi penuh) ---------- */
     document.querySelectorAll('[data-paginate]').forEach(function (box) {
         var per = parseInt(box.getAttribute('data-paginate'), 10) || 8;
@@ -1633,8 +1700,9 @@ html.rp-lock{overflow:hidden}
     var tabButtons = Array.prototype.slice.call(elTabs.querySelectorAll('button[data-tab]'));
 
     // "all" = tanpa pembatasan, jadi bukan filter aktif.
+    // Tahun dan kategori selalu terisi (wajib), jadi tidak dihitung sebagai filter tambahan.
     var hasMinimum = base.minimum !== undefined && base.minimum !== null && base.minimum !== '' && base.minimum !== 'all';
-    var filtersActive = !!(base.search || base.district || base.institution || hasMinimum);
+    var filtersActive = !!(base.search || base.province || base.district || base.institution || hasMinimum);
     var stack = [];
     var cache = {};
     var token = 0;

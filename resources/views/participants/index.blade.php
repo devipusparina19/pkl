@@ -123,9 +123,9 @@
 .pp-box>p{margin:8px 0 18px;font-size:14px;line-height:1.6;color:var(--slate)}
 .pp-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 
-/* Filter */
+/* Filter: Tahun | Provinsi, lalu Kab/Kota | Urutan */
 .pp-filter-grid{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:16px;margin-bottom:18px
 }
 .pp-filter-item{min-width:0}
@@ -144,6 +144,7 @@
   padding-right:42px;appearance:none;-webkit-appearance:none;cursor:pointer;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center
 }
+.pp-select:disabled{opacity:.6;cursor:not-allowed}
 .pp-select:hover,.pp-input:hover{border-color:#a6bddb}
 .pp-select:focus,.pp-input:focus{border-color:var(--royal);box-shadow:0 0 0 4px rgba(36,87,214,.12)}
 .pp-input{padding-left:48px}
@@ -328,6 +329,8 @@
     $years = $years ?? collect();
     $selectedYear = $selectedYear ?? null;
     $yearFilter = $yearFilter ?? 'all';
+    $provinces = $provinces ?? collect();
+    $province = $province ?? '';
     $districts = $districts ?? collect();
     $districtFilter = $districtFilter ?? '';
 
@@ -399,7 +402,7 @@
     {{-- FILTER DAN PENCARIAN --}}
     <div class="pp-tools pp-rv">
 
-        {{-- FILTER TAHUN + WILAYAH + URUTAN NAMA --}}
+        {{-- FILTER TAHUN + PROVINSI + KAB/KOTA + URUTAN NAMA --}}
         <section class="pp-box" aria-labelledby="pp-filter-title">
             <h2 id="pp-filter-title">
                 <span class="pp-ico" aria-hidden="true">
@@ -412,7 +415,7 @@
                 Filter Data Peserta
             </h2>
 
-            <p>Pilih tahun pelatihan, wilayah, dan urutan nama untuk menyaring daftar peserta.</p>
+            <p>Pilih tahun pelatihan, provinsi, kabupaten/kota, dan urutan nama. Kabupaten/kota mengikuti provinsi yang dipilih.</p>
 
             <form method="GET" action="{{ route('participants.index') }}" data-keep-scroll>
 
@@ -421,7 +424,7 @@
                     <div class="pp-filter-item">
                         <label for="year">Tahun Pelatihan</label>
 
-                        <select name="year" id="year" class="pp-select">
+                        <select name="year" id="year" class="pp-select" data-cascade>
                             <option value="all" {{ $yearFilter === 'all' ? 'selected' : '' }}>
                                 Semua Tahun
                             </option>
@@ -436,24 +439,41 @@
                         </select>
                     </div>
 
+                    {{-- PROVINSI: mengikat Kabupaten/Kota --}}
+                    <div class="pp-filter-item">
+                        <label for="province">Provinsi</label>
+
+                        <select name="province" id="province" class="pp-select" data-cascade data-resets="district">
+                            <option value="">Semua Provinsi</option>
+
+                            @foreach ($provinces as $item)
+                                <option
+                                    value="{{ $item }}"
+                                    {{ $province === $item ? 'selected' : '' }}>
+                                    {{ $item }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="pp-filter-item">
                         <label for="district">Kabupaten/Kota/Mitra</label>
 
                         <select name="district" id="district" class="pp-select">
                             <option value="">Semua Kabupaten/Kota/Mitra</option>
 
-                            @foreach ($districts as $district)
+                            @foreach ($districts as $item)
                                 <option
-                                    value="{{ $district }}"
-                                    {{ $districtFilter === $district ? 'selected' : '' }}>
-                                    {{ $district }}
+                                    value="{{ $item }}"
+                                    {{ $districtFilter === $item ? 'selected' : '' }}>
+                                    {{ $item }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
 
                     {{-- URUTAN NAMA A-Z / Z-A --}}
-                    <div class="pp-filter-item full">
+                    <div class="pp-filter-item">
                         <label for="sort">Urutkan Nama</label>
 
                         <select name="sort" id="sort" class="pp-select">
@@ -517,6 +537,7 @@
             <form method="GET" action="{{ route('participants.index') }}" class="pp-row" data-keep-scroll>
 
                 <input type="hidden" name="year" value="{{ $yearFilter }}">
+                <input type="hidden" name="province" value="{{ $province }}">
                 <input type="hidden" name="district" value="{{ $districtFilter }}">
                 <input type="hidden" name="sort" value="{{ $sort }}">
 
@@ -541,6 +562,7 @@
                     class="pp-btn pp-ghost"
                     href="{{ route('participants.index', [
                         'year' => $yearFilter,
+                        'province' => $province ?: null,
                         'district' => $districtFilter ?: null,
                         'sort' => $sort
                     ]) }}"
@@ -578,6 +600,16 @@
                             <path d="M3 3v5h5"/>
                         </svg>
                         Semua Tahun
+                    </span>
+                @endif
+
+                @if ($province !== '')
+                    <span class="pp-chip">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/>
+                            <circle cx="12" cy="10" r="2.5"/>
+                        </svg>
+                        {{ $province }}
                     </span>
                 @endif
 
@@ -698,6 +730,9 @@
                                 @elseif ($districtFilter !== '')
                                     Belum ada peserta dari wilayah {{ $districtFilter }}.
 
+                                @elseif ($province !== '')
+                                    Belum ada peserta dari provinsi {{ $province }}.
+
                                 @elseif ($selectedYear)
                                     Belum ada peserta yang mengikuti pelatihan
                                     pada tahun {{ $selectedYear }}.
@@ -797,6 +832,30 @@ document.addEventListener('DOMContentLoaded', function () {
                 el.classList.remove('is-loading');
             });
         }
+    });
+
+    /* ---------- 1b. Filter bertingkat ----------
+       Ubah filter induk -> anak dikosongkan -> form dikirim ulang
+       agar opsi anak mengikuti pilihan induk. */
+    root.querySelectorAll('select[data-cascade]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            var form = select.form;
+            if (!form) return;
+
+            (select.getAttribute('data-resets') || '').split(',').forEach(function (name) {
+                name = name.trim();
+                if (!name) return;
+
+                var target = form.elements[name];
+                if (!target) return;
+
+                if (target.tagName === 'SELECT') target.selectedIndex = 0;
+                else target.value = '';
+            });
+
+            if (form.requestSubmit) form.requestSubmit();
+            else form.submit();
+        });
     });
 
     /* ---------- 2. Progress bar scroll ---------- */

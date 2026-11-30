@@ -192,33 +192,51 @@
         border: 1px solid var(--danger-line);
     }
 
-    /* ---------- Toolbar (cari + filter tahun) ---------- */
-    .tp .toolbar {
-        display: grid;
-        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-        gap: 14px;
+    /* ---------- Pencarian + filter bertingkat ---------- */
+    .tp .fbox {
         margin-bottom: 18px;
-    }
-
-    .tp .tool {
-        padding: 18px 20px;
+        padding: 20px;
         border: 1px solid var(--border);
         border-radius: 18px;
         background: #fff;
     }
 
-    .tp .tool label.t {
+    .tp .fbox form {
+        display: grid;
+        gap: 16px;
+    }
+
+    .tp .fbox label.t {
         display: block;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         font-family: var(--font-display);
         font-size: 14px;
         font-weight: 600;
         color: var(--navy);
     }
 
-    .tp .tool form {
+    .tp .fgrid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .tp .fgrid > div {
+        min-width: 0;
+    }
+
+    .tp .fgrid label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #40536a;
+    }
+
+    .tp .fact {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 10px;
     }
 
@@ -257,6 +275,11 @@
 
     .tp .select {
         cursor: pointer;
+    }
+
+    .tp .select:disabled {
+        opacity: .6;
+        cursor: not-allowed;
     }
 
     .tp .input::placeholder {
@@ -598,24 +621,29 @@
     }
 
     /* ---------- Responsive ---------- */
+    @media (max-width: 1200px) {
+        .tp .fgrid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
     @media (max-width: 992px) {
         .tp .head {
             grid-template-columns: 1fr;
         }
 
-        .tp .toolbar {
-            grid-template-columns: 1fr;
+        .tp .fgrid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
 
     @media (max-width: 760px) {
-        .tp .tool form {
-            flex-direction: column;
-            align-items: stretch;
+        .tp .fgrid {
+            grid-template-columns: 1fr;
         }
 
-        .tp .tool form .btn {
-            width: 100%;
+        .tp .fact .btn {
+            flex: 1;
         }
 
         .tp .panel-top {
@@ -706,6 +734,29 @@
     $search = $search ?? '';
     $years = $years ?? collect();
     $year = $year ?? '';
+
+    $trainingName = $trainingName ?? '';
+    $province = $province ?? '';
+    $district = $district ?? '';
+    $fundingSource = $fundingSource ?? '';
+
+    $trainingNames = $trainingNames ?? collect();
+    $provinces = $provinces ?? collect();
+    $districts = $districts ?? collect();
+    $fundingSources = $fundingSources ?? collect();
+
+    $hasFilter = $search !== '' || $year !== '' || $trainingName !== ''
+        || $province !== '' || $district !== '' || $fundingSource !== '';
+
+    // Filter aktif ikut dibawa saat hapus agar kembali ke daftar yang sama.
+    $listQuery = array_filter([
+        'search'         => $search,
+        'year'           => $year,
+        'training_name'  => $trainingName,
+        'province'       => $province,
+        'district'       => $district,
+        'funding_source' => $fundingSource,
+    ], fn ($v) => $v !== '' && $v !== null);
 @endphp
 
 <div class="tp">
@@ -726,7 +777,7 @@
                 Total pelatihan
             </small>
             <strong id="tp-counter" data-target="{{ $trainings->total() }}">{{ $trainings->total() }}</strong>
-            <span>{{ ($search !== '' || $year !== '') ? 'Sesuai pencarian atau filter' : 'Seluruh data terdaftar' }}</span>
+            <span>{{ $hasFilter ? 'Sesuai pencarian atau filter' : 'Seluruh data terdaftar' }}</span>
         </div>
     </header>
 
@@ -770,14 +821,14 @@
         </div>
     @endif
 
-    {{-- TOOLBAR: PENCARIAN + FILTER TAHUN --}}
-    <section class="toolbar" aria-label="Pencarian dan filter">
+    {{-- PENCARIAN + FILTER BERTINGKAT --}}
+    {{-- Urutan: Tahun > Nama Pelatihan > Provinsi > Kab/Kota > Sumber Dana.
+         Boleh berhenti di filter mana saja. Opsi mengikuti filter di sebelah kirinya. --}}
+    <section class="fbox" aria-label="Pencarian dan filter">
+        <form method="GET" action="{{ route('trainings.index') }}" id="training-filter">
 
-        <div class="tool">
-            <label for="training-search" class="t">Cari data pelatihan</label>
-
-            <form method="GET" action="{{ route('trainings.index') }}">
-                <input type="hidden" name="year" value="{{ $year }}">
+            <div>
+                <label for="training-search" class="t">Cari data pelatihan</label>
 
                 <div class="field">
                     <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -793,36 +844,13 @@
                         placeholder="Nama, kategori, kerja sama, angkatan, sumber dana"
                     >
                 </div>
+            </div>
 
-                <button type="submit" class="btn btn-primary">
-                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="11" cy="11" r="8"/>
-                        <path d="m21 21-4.3-4.3"/>
-                    </svg>
-                    Cari data
-                </button>
-
-                <a class="btn btn-ghost" href="{{ route('trainings.index', ['year' => $year ?: null]) }}">
-                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-                        <path d="M3 3v5h5"/>
-                    </svg>
-                    Reset
-                </a>
-            </form>
-        </div>
-
-        <div class="tool">
-            <label for="year" class="t">Filter tahun pelatihan</label>
-
-            <form method="GET" action="{{ route('trainings.index') }}">
-                @if ($search !== '')
-                    <input type="hidden" name="search" value="{{ $search }}">
-                @endif
-
-                <div class="field">
-                    <select name="year" id="year" class="select">
-                        <option value="" @selected($year === '')>Semua Tahun</option>
+            <div class="fgrid">
+                <div>
+                    <label for="year">Tahun</label>
+                    <select name="year" id="year" class="select" data-cascade>
+                        <option value="">Semua Tahun</option>
                         @foreach ($years as $availableYear)
                             <option value="{{ $availableYear }}" @selected((string) $year === (string) $availableYear)>
                                 {{ $availableYear }}
@@ -831,43 +859,97 @@
                     </select>
                 </div>
 
-                <button type="submit" class="btn btn-secondary">
+                <div>
+                    <label for="training_name">Nama Pelatihan</label>
+                    <select name="training_name" id="training_name" class="select" data-cascade data-resets="province,district,funding_source">
+                        <option value="">Semua Pelatihan</option>
+                        @foreach ($trainingNames as $item)
+                            <option value="{{ $item }}" @selected($trainingName === $item)>{{ $item }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="province">Provinsi</label>
+                    <select name="province" id="province" class="select" data-cascade data-resets="district,funding_source">
+                        <option value="">Semua Provinsi</option>
+                        @foreach ($provinces as $item)
+                            <option value="{{ $item }}" @selected($province === $item)>{{ $item }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="district">Kabupaten/Kota</label>
+                    <select name="district" id="district" class="select" data-cascade data-resets="funding_source">
+                        <option value="">Semua Kab/Kota</option>
+                        @foreach ($districts as $item)
+                            <option value="{{ $item }}" @selected($district === $item)>{{ $item }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="funding_source">Sumber Dana</label>
+                    <select name="funding_source" id="funding_source" class="select">
+                        <option value="">Semua Sumber Dana</option>
+                        @foreach ($fundingSources as $item)
+                            <option value="{{ $item }}" @selected($fundingSource === $item)>{{ $item }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <div class="fact">
+                <button type="submit" class="btn btn-primary">
                     <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M22 3H2l8 9.46V19l4 2v-8.54z"/>
                     </svg>
                     Terapkan
                 </button>
 
-                <a class="btn btn-ghost" href="{{ route('trainings.index', ['search' => $search ?: null]) }}">
+                <a class="btn btn-ghost" href="{{ route('trainings.index') }}">
                     <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
                         <path d="M3 3v5h5"/>
                     </svg>
                     Reset
                 </a>
-            </form>
-        </div>
+            </div>
 
+        </form>
     </section>
 
     {{-- FILTER AKTIF --}}
     <div class="active-filter">
         <span>Filter aktif:</span>
-        @if ($year)
-            <span class="chip">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="17" rx="2"/>
-                    <path d="M8 2v4m8-4v4M3 10h18"/>
-                </svg>
-                Tahun {{ $year }}
-            </span>
-        @else
-            <span class="chip">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4 5h16M4 12h16M4 19h16"/>
-                </svg>
-                Semua Tahun
-            </span>
+
+        <span class="chip">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="17" rx="2"/>
+                <path d="M8 2v4m8-4v4M3 10h18"/>
+            </svg>
+            {{ $year ? 'Tahun ' . $year : 'Semua Tahun' }}
+        </span>
+
+        @if ($trainingName !== '')
+            <span class="chip">{{ $trainingName }}</span>
+        @endif
+
+        @if ($province !== '')
+            <span class="chip">{{ $province }}</span>
+        @endif
+
+        @if ($district !== '')
+            <span class="chip">{{ $district }}</span>
+        @endif
+
+        @if ($fundingSource !== '')
+            <span class="chip">{{ $fundingSource }}</span>
+        @endif
+
+        @if ($search !== '')
+            <span class="chip">Kata kunci: {{ $search }}</span>
         @endif
     </div>
 
@@ -953,10 +1035,10 @@
                                         Edit
                                     </a>
 
-                                    {{-- TOMBOL HAPUS --}}
+                                    {{-- TOMBOL HAPUS (filter aktif ikut dibawa agar kembali ke daftar yang sama) --}}
                                     <form
                                         method="POST"
-                                        action="{{ route('trainings.destroy', $training) }}"
+                                        action="{{ route('trainings.destroy', ['training' => $training->id] + $listQuery) }}"
                                         onsubmit="return confirm('Yakin ingin menghapus pelatihan ini?')"
                                     >
                                         @csrf
@@ -993,10 +1075,10 @@
                                     </svg>
                                 </div>
 
-                                @if ($search !== '' || $year !== '')
+                                @if ($hasFilter)
                                     <strong>Data tidak ditemukan</strong>
                                     Tidak ada data pelatihan yang sesuai dengan pencarian atau filter yang dipilih.<br>
-                                    Coba ubah kata kunci pencarian atau pilih tahun lainnya.
+                                    Coba ubah kata kunci pencarian atau pilih filter lainnya.
                                 @else
                                     <strong>Belum ada data pelatihan</strong>
                                     Data pelatihan belum tersedia dalam sistem.<br>
@@ -1050,6 +1132,32 @@
             if (p < 1) {
                 requestAnimationFrame(step);
             }
+        });
+    })();
+
+    /* ---------- FILTER BERTINGKAT ----------
+       Ubah filter induk -> anak dikosongkan -> form dikirim ulang
+       agar opsi anak mengikuti pilihan induk. */
+    (function () {
+        document.querySelectorAll('select[data-cascade]').forEach(function (select) {
+            select.addEventListener('change', function () {
+                var form = select.form;
+                if (!form) return;
+
+                (select.getAttribute('data-resets') || '').split(',').forEach(function (name) {
+                    name = name.trim();
+                    if (!name) return;
+
+                    var target = form.elements[name];
+                    if (!target) return;
+
+                    if (target.tagName === 'SELECT') target.selectedIndex = 0;
+                    else target.value = '';
+                });
+
+                if (form.requestSubmit) form.requestSubmit();
+                else form.submit();
+            });
         });
     })();
 </script>

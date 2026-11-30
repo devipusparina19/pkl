@@ -10,7 +10,7 @@
 
 <style>
     /* =====================================================
-       EDIT AKUN — SIRAPIK (Premium Blue Editorial)
+       EDIT AKUN — ARTA (Premium Blue Editorial)
     ===================================================== */
     .ua {
         --navy: #081b33; --midnight: #0b2545; --royal: #2457d6;
@@ -315,7 +315,7 @@
 
                 <p>
                     Perbarui informasi identitas dan hak akses
-                    akun pengguna SIRAPIK.
+                    akun pengguna ARTA.
                 </p>
             </div>
 

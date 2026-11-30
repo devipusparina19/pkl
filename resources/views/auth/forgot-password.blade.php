@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#081b33">
 
     <title>Lupa Password — ARTA</title>
+    @include('partials.favicon')
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

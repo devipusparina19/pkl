@@ -2,7 +2,9 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>{{ $report['meta']['title'] ?? 'Laporan Lengkap Riwayat Pelatihan' }} {{ $year }}</title>
+<title>{{ $report['meta']['title'] ?? 'Laporan Lengkap Riwayat Pelatihan' }} {{ $year }}
+   @include('partials.favicon')
+</title>
 
 <style>
     @page {
@@ -252,7 +254,9 @@
     }
     $pies = array_slice($pies, 0, 2);
 
-    /* Info laporan: sama dengan blok informasi di Excel */
+    /* Info laporan: sama dengan blok informasi di Excel.
+       Urutan filter sama dengan halaman laporan:
+       Tahun, Kategori, Provinsi, Kabupaten/Kota, Instansi, Keikutsertaan, Pencarian. */
     $info = [['Sumber Data', $sistem]];
 
     if (!empty($meta['type_label'])) {
@@ -261,6 +265,8 @@
 
     $info[] = ['Tahun Pelatihan', (string) ($meta['year'] ?? $year)];
     $info[] = ['Tanggal dan Waktu Ekspor', $generatedAt];
+    $info[] = ['Kategori Pelatihan', ($meta['category'] ?? '') !== '' ? $meta['category'] : 'Semua kategori'];
+    $info[] = ['Provinsi', ($meta['province'] ?? '') !== '' ? $meta['province'] : 'Semua provinsi'];
     $info[] = ['Kabupaten/Kota', ($meta['district'] ?? '') !== '' ? $meta['district'] : 'Semua kabupaten/kota'];
     $info[] = ['Instansi', ($meta['institution'] ?? '') !== '' ? $meta['institution'] : 'Semua instansi'];
     $info[] = ['Keikutsertaan', $meta['minimum_label'] ?? 'Semua keikutsertaan'];

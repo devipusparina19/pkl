@@ -1,3 +1,24 @@
+@php
+    /*
+     * Variabel turunan dari PublicDashboardController.
+     * Controller mengirim genderStats dengan key L dan P, bukan maleCount/femaleCount.
+     */
+    $maleCount = (int) ($genderStats['L'] ?? 0);
+    $femaleCount = (int) ($genderStats['P'] ?? 0);
+    $genderTotal = $maleCount + $femaleCount;
+
+    $malePercentage = $genderTotal > 0 ? round(($maleCount / $genderTotal) * 100, 1) : 0;
+    $femalePercentage = $genderTotal > 0 ? round(($femaleCount / $genderTotal) * 100, 1) : 0;
+
+    $maxDistrict = max(1, (int) collect($trainingByDistrict)->max('total'));
+    $maxTop = max(1, (int) collect($topNakes ?? [])->max('total'));
+    $maxBottom = max(1, (int) collect($bottomNakes ?? [])->max('total'));
+
+    // Filter bertingkat: tahun > provinsi > kab/kota > sumber dana
+    $province = (string) ($province ?? '');
+    $provinces = collect($provinces ?? []);
+@endphp
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -6,13 +27,13 @@
 <meta name="theme-color" content="#081b33">
 <meta name="description" content="ARTA - Aplikasi Rekam Riwayat Pelatihan Tenaga Kesehatan, Bapelkes Provinsi Kalimantan Selatan.">
 <title>ARTA — Aplikasi Rekam Riwayat Pelatihan Tenaga Kesehatan</title>
-
+@include('partials.favicon')
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
 
-<!-- Chart.js untuk diagram pie -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Chart.js untuk diagram pie (defer: halaman tidak menunggu CDN, tetap siap sebelum skrip di bawah berjalan) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 
 <style>
 :root{
@@ -215,14 +236,15 @@ img{display:block;max-width:100%}
 .filter-reset{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;color:var(--slate);transition:background .25s,color .25s}
 .filter-reset:hover{background:var(--ice);color:var(--royal)}
 .filter-reset .icon{width:16px;height:16px}
-.filter-grid{display:grid;grid-template-columns:.8fr 1.5fr 1fr auto;gap:var(--s2);align-items:end}
+.filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);align-items:end}
+.field{min-width:0}
 .field label{display:block;margin-bottom:8px;font-size:14px;font-weight:700;color:#40536a}
 .field select{width:100%;height:56px;padding:0 40px 0 16px;border:1.5px solid var(--border);border-radius:var(--r);color:var(--ink);font-size:16px;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;
   appearance:none;-webkit-appearance:none;transition:border-color .25s,box-shadow .25s}
 .field select:hover{border-color:#a6bddb}
 .field select:focus-visible{border-color:var(--royal);box-shadow:0 0 0 4px rgba(36,87,214,.12);outline:none}
-.btn-apply{min-height:56px;min-width:200px;padding:0 28px;border-radius:var(--r);background:var(--royal);color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+.btn-apply{grid-column:1/-1;min-height:56px;min-width:200px;padding:0 28px;border-radius:var(--r);background:var(--royal);color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:10px;
   font-size:16px;font-weight:700;transition:background .25s,transform .25s var(--ease),box-shadow .25s}
 .btn-apply:hover{background:var(--navy);transform:translateY(-2px);box-shadow:0 12px 26px rgba(36,87,214,.25)}
 .btn-apply:active{transform:scale(.97)}
@@ -346,8 +368,7 @@ img{display:block;max-width:100%}
   .about-side{position:static}
   .flow-steps{grid-template-columns:1fr 1fr;row-gap:var(--s4)}
   .flow-rail{display:none}
-  .filter-grid{grid-template-columns:1fr 1fr}
-  .btn-apply{grid-column:1/-1}
+  .filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .bento{grid-template-columns:1fr 1fr}
   .stat.feature{grid-column:1/-1}
   .panels{grid-template-columns:1fr;grid-template-areas:"gen" "nak" "wil"}
@@ -396,18 +417,6 @@ img{display:block;max-width:100%}
 </head>
 
 <body class="no-js">
-@php
-    $maxDistrict = max(1, (int) collect($trainingByDistrict)->max('total'));
-    $maxTop      = max(1, (int) collect($topNakes ?? [])->max('total'));
-    $maxBottom   = max(1, (int) collect($bottomNakes ?? [])->max('total'));
-
-    $maleCount = (int) ($genderStats['L'] ?? 0);
-    $femaleCount = (int) ($genderStats['P'] ?? 0);
-    $genderTotal = $maleCount + $femaleCount;
-
-    $malePercentage = $genderTotal > 0 ? round(($maleCount / $genderTotal) * 100, 1) : 0;
-    $femalePercentage = $genderTotal > 0 ? round(($femaleCount / $genderTotal) * 100, 1) : 0;
-@endphp
 
 <!-- SISTEM IKON (gaya Lucide, satu sumber) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -647,14 +656,15 @@ img{display:block;max-width:100%}
       <div class="live"><span class="dot"></span> Data Pelatihan</div>
     </div>
 
-    <!-- FILTER (tanpa #dashboard di action agar halaman tidak lompat) -->
-    <form method="GET" action="{{ route('public.dashboard') }}" class="filter reveal" id="dashboard-filter" aria-busy="false">
+    <!-- FILTER BERTINGKAT: Tahun > Provinsi > Kab/Kota > Sumber Dana
+         action membawa #dashboard: setelah filter dikirim, halaman mendarat di bagian ini -->
+    <form method="GET" action="{{ route('public.dashboard') }}#dashboard" class="filter reveal" id="dashboard-filter" aria-busy="false">
       <div class="filter-top">
         <div class="filter-title">
           <span class="filter-ico"><svg class="icon"><use href="#i-sliders"/></svg></span>
           Filter Data Pelatihan
         </div>
-        <a href="{{ route('public.dashboard') }}" class="filter-reset" data-keep-scroll>
+        <a href="{{ route('public.dashboard') }}#dashboard" class="filter-reset" data-keep-scroll>
           <svg class="icon"><use href="#i-reset"/></svg> Atur ulang
         </a>
       </div>
@@ -662,7 +672,7 @@ img{display:block;max-width:100%}
       <div class="filter-grid">
         <div class="field">
           <label for="year">Tahun Pelatihan</label>
-          <select name="year" id="year">
+          <select name="year" id="year" data-cascade data-resets="province,district,funding_source">
             @forelse ($years as $availableYear)
               <option value="{{ $availableYear }}" @selected((int) $year === (int) $availableYear)>{{ $availableYear }}</option>
             @empty
@@ -672,8 +682,18 @@ img{display:block;max-width:100%}
         </div>
 
         <div class="field">
-          <label for="district">Asal Kabupaten/Kota/Mitra/Mandiri Peserta</label>
-          <select name="district" id="district">
+          <label for="province">Provinsi</label>
+          <select name="province" id="province" data-cascade data-resets="district,funding_source">
+            <option value="">Semua Provinsi</option>
+            @foreach ($provinces as $item)
+              <option value="{{ $item }}" @selected($province === (string) $item)>{{ $item }}</option>
+            @endforeach
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="district">Asal Kabupaten/Kota/Mitra Peserta</label>
+          <select name="district" id="district" data-cascade data-resets="funding_source">
             <option value="">Semua Wilayah Peserta</option>
             @foreach ($districts as $item)
               <option value="{{ $item }}" @selected($district === $item)>{{ $item }}</option>
@@ -737,8 +757,7 @@ img{display:block;max-width:100%}
         <div class="panel-head">
           <h3>Rekap Peserta Berdasarkan Wilayah</h3>
           <p>
-            Jumlah peserta unik berdasarkan Kabupaten/Kota/Mitra/Mandiri
-            yang tercatat pada data peserta. Wilayah mengikuti data asal
+            Jumlah peserta unik berdasarkan Kabupaten/Kota/Mitra yang tercatat pada data peserta. Wilayah mengikuti data asal
             atau wilayah kerja peserta terbaru.
           </p>
         </div>
@@ -929,6 +948,26 @@ document.addEventListener('DOMContentLoaded', function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+  /* =========================================================
+     FAVICON TETAP TERPASANG
+     Tag favicon berasal dari @include('partials.favicon') di <head>.
+     Saat filter dikirim, halaman dimuat ulang dan sebagian browser
+     sempat menampilkan ikon bawaan di tab. Di sini tag yang sama
+     dipasang ulang (tanpa mengubah href) pada tiga momen:
+     saat halaman siap, saat filter dikirim, dan saat halaman
+     dipulihkan dari tombol Back (bfcache).
+     ========================================================= */
+  var ICON_SELECTOR = 'link[rel~="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"], link[rel="mask-icon"]';
+  function keepFavicon() {
+    var head = document.head;
+    Array.prototype.slice.call(head.querySelectorAll(ICON_SELECTOR)).forEach(function (link) {
+      var clone = link.cloneNode(true);
+      head.removeChild(link);
+      head.appendChild(clone);
+    });
+  }
+  keepFavicon();
+
   /* HEADER + SCROLL PROGRESS */
   var ticking = false;
   function onScroll() {
@@ -943,36 +982,66 @@ document.addEventListener('DOMContentLoaded', function () {
   }, { passive: true });
 
   /* =========================================================
-     POSISI SCROLL TETAP (tidak lompat ke atas saat filter / loading)
+     POSISI SCROLL SETELAH FILTER (tidak lompat ke atas)
+
+     Lapis 1: form & tombol "Atur ulang" membawa #dashboard di alamatnya,
+              jadi tanpa JavaScript pun halaman mendarat di bagian Data Pelatihan.
+     Lapis 2: dengan JavaScript, posisi persis sebelum klik dikembalikan.
+              Jika tidak ada, mendarat di awal bagian #dashboard.
+     Lapis 3: posisi dikoreksi lagi setelah font & halaman selesai dimuat
+              (hosting lambat mengubah tinggi halaman), selama pengguna belum menggulir.
+     Back / Forward / Reload dibiarkan: browser memulihkan posisinya sendiri.
      ========================================================= */
   var SK = 'arta:scroll';
-  var saved = null;
-  var userMoved = false;
+  var section = document.getElementById('dashboard');
+  var FILTER_KEYS = ['year', 'province', 'district', 'funding_source'];
+  var query = new URLSearchParams(window.location.search);
+  var hasFilter = FILTER_KEYS.some(function (key) { return query.has(key); });
 
+  var navEntry = (window.performance && performance.getEntriesByType)
+    ? performance.getEntriesByType('navigation')[0] : null;
+  var navType = navEntry ? navEntry.type : 'navigate';
+
+  var saved = null;
   try {
     var raw = sessionStorage.getItem(SK);
     if (raw) {
       var d = JSON.parse(raw);
-      if (d && d.path === location.pathname && Date.now() - d.t < 20000) saved = d;
+      if (d && d.path === location.pathname && typeof d.y === 'number' && Date.now() - d.t < 60000) saved = d;
       sessionStorage.removeItem(SK);
     }
   } catch (e) {}
 
-  function jumpTo(y) {
+  var userMoved = false;
+
+  function instant(fn) {
     root.style.scrollBehavior = 'auto';
-    window.scrollTo(0, y);
+    fn();
     root.style.scrollBehavior = '';
     onScroll();
   }
 
-  if (saved) {
-    jumpTo(saved.y);
+  function place() {
+    if (userMoved) return;
+    if (saved) {
+      instant(function () { window.scrollTo(0, saved.y); });
+    } else if (hasFilter && section) {
+      instant(function () { section.scrollIntoView({ block: 'start' }); });
+    }
+  }
+
+  if (navType === 'navigate' && (saved || hasFilter)) {
+    place();
+
     ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
       window.addEventListener(ev, function () { userMoved = true; }, { passive: true, once: true });
     });
-    /* font & gambar bisa mengubah tinggi halaman: koreksi sekali setelah load */
+
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+
     window.addEventListener('load', function () {
-      if (!userMoved && Math.abs(window.scrollY - saved.y) > 4) jumpTo(saved.y);
+      place();
+      setTimeout(place, 200);
     });
   }
 
@@ -982,22 +1051,46 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (e) {}
   }
 
-  /* FILTER: simpan posisi + tampilkan loading */
+  /* FILTER: simpan posisi + tampilkan loading + pertahankan favicon */
   var form = document.getElementById('dashboard-filter');
   if (form) {
     form.addEventListener('submit', function () {
       saveScroll();
+      keepFavicon();
       form.classList.add('is-loading');
       form.setAttribute('aria-busy', 'true');
       form.querySelector('.btn-label').textContent = 'Memuat data…';
     });
+
+    /* FILTER BERTINGKAT
+       Tahun > Provinsi > Kab/Kota > Sumber Dana.
+       Ubah filter induk -> filter anak dikosongkan -> form dikirim ulang
+       agar pilihan anak mengikuti pilihan induk. */
+    form.querySelectorAll('select[data-cascade]').forEach(function (select) {
+      select.addEventListener('change', function () {
+        (select.getAttribute('data-resets') || '').split(',').forEach(function (name) {
+          name = name.trim();
+          if (!name) return;
+
+          var target = form.elements[name];
+          if (target && target.tagName === 'SELECT') target.selectedIndex = 0;
+        });
+
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+    });
   }
   document.querySelectorAll('[data-keep-scroll]').forEach(function (a) {
-    a.addEventListener('click', saveScroll);
+    a.addEventListener('click', function () {
+      saveScroll();
+      keepFavicon();
+    });
   });
 
-  /* tombol Back / bfcache: pastikan loading hilang */
+  /* tombol Back / bfcache: pastikan loading hilang dan favicon kembali */
   window.addEventListener('pageshow', function (e) {
+    keepFavicon();
     if (e.persisted && form) {
       form.classList.remove('is-loading');
       form.setAttribute('aria-busy', 'false');
@@ -1034,15 +1127,15 @@ document.addEventListener('DOMContentLoaded', function () {
     requestAnimationFrame(step);
   }
 
-  /* DIAGRAM PIE (digambar saat terlihat) */
+  /* DIAGRAM PIE (digambar saat terlihat). Warna disamakan dengan legenda. */
   var genderCanvas = document.getElementById('genderChart');
   var chartStarted = false;
   function startChart() {
     if (chartStarted || !genderCanvas || typeof Chart === 'undefined') return;
     chartStarted = true;
 
-    var maleCount = {{ $maleCount }};
-    var femaleCount = {{ $femaleCount }};
+    var maleCount = @json($maleCount);
+    var femaleCount = @json($femaleCount);
     var genderTotal = maleCount + femaleCount;
 
     new Chart(genderCanvas, {
@@ -1051,7 +1144,7 @@ document.addEventListener('DOMContentLoaded', function () {
         labels: ['Laki-laki', 'Perempuan'],
         datasets: [{
           data: [maleCount, femaleCount],
-          backgroundColor: ['#2457D6', '#E04255'],
+          backgroundColor: ['#2457D6', '#38C6E8'],
           borderColor: '#ffffff',
           borderWidth: 4,
           hoverOffset: 10
