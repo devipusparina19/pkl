@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Detail Pelatihan')
@@ -9,10 +10,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-    /* =====================================================
-       PREMIUM BLUE EDITORIAL — DETAIL PELATIHAN
-       ===================================================== */
-
     .td {
         --navy: #081B33;
         --midnight: #0B2545;
@@ -80,12 +77,7 @@
         margin-bottom: 22px;
         border-radius: 24px;
         color: white;
-        background: linear-gradient(
-            120deg,
-            var(--navy),
-            var(--midnight) 60%,
-            #173d86
-        );
+        background: linear-gradient(120deg, var(--navy), var(--midnight) 60%, #173d86);
         animation: tdRise .7s var(--ease) both;
     }
 
@@ -203,12 +195,6 @@
         background: var(--soft);
     }
 
-    .td .btn-sm {
-        min-height: 38px;
-        padding: 7px 12px;
-        font-size: 12px;
-    }
-
     /* STATISTICS */
 
     .td .stats {
@@ -269,8 +255,6 @@
         line-height: 1.3;
     }
 
-    /* PENANDA DURASI MANUAL */
-
     .td .badge-manual {
         display: inline-flex;
         align-items: center;
@@ -288,17 +272,12 @@
         white-space: nowrap;
     }
 
-    .td .badge-manual svg {
-        width: 12px;
-        height: 12px;
-    }
-
     .td .detail-sub {
-        margin-top: 4px;
+        margin-top: 5px;
         color: var(--slate);
         font-size: 12px;
         font-weight: 500;
-        line-height: 1.5;
+        line-height: 1.6;
     }
 
     /* PANEL */
@@ -371,10 +350,6 @@
         border-bottom: 1px solid #EDF1F6;
     }
 
-    .td .detail-item:nth-last-child(-n+3) {
-        border-bottom: 0;
-    }
-
     .td .detail-label {
         display: flex;
         align-items: center;
@@ -423,9 +398,10 @@
         background: var(--soft);
         font-size: 12px;
         font-weight: 700;
+        white-space: nowrap;
     }
 
-    /* SEARCH PARTICIPANTS */
+    /* PARTICIPANT SEARCH */
 
     .td .participant-toolbar {
         display: flex;
@@ -542,7 +518,6 @@
         font-weight: 700;
     }
 
-    /* kolom Pangkat/Golongan: badge ringan agar mudah dibaca */
     .td .rank {
         display: inline-flex;
         padding: 4px 10px;
@@ -655,8 +630,6 @@
         height: 16px;
     }
 
-    /* RESPONSIVE */
-
     @keyframes tdRise {
         from {
             opacity: 0;
@@ -668,6 +641,8 @@
         }
     }
 
+    /* RESPONSIVE */
+
     @media (max-width: 950px) {
         .td .hero {
             grid-template-columns: 1fr;
@@ -675,14 +650,6 @@
 
         .td .detail-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .td .detail-item:nth-last-child(-n+3) {
-            border-bottom: 1px solid #EDF1F6;
-        }
-
-        .td .detail-item:nth-last-child(-n+1) {
-            border-bottom: 0;
         }
     }
 
@@ -695,8 +662,7 @@
             grid-template-columns: 1fr;
         }
 
-        .td .detail-item,
-        .td .detail-item:nth-last-child(-n+3) {
+        .td .detail-item {
             border-bottom: 1px solid #EDF1F6;
         }
 
@@ -766,54 +732,79 @@
     };
 
     /*
-     | Durasi: nilai efektif = manual (jika ada) atau hasil import Excel.
-     */
+    |--------------------------------------------------------------------------
+    | DURASI PELATIHAN
+    |--------------------------------------------------------------------------
+    | effective_duration = durasi manual jika tersedia,
+    | jika tidak menggunakan durasi hasil import.
+    */
+
     $effectiveDuration = $training->effective_duration;
-    $isDurationManual  = $training->is_duration_manual;
-    $importedDuration  = $training->duration_days;
+    $isDurationManual = (bool) $training->is_duration_manual;
+    $importedDuration = $training->duration_days;
 
     /*
-     | Informasi pelatihan: item yang kosong TIDAK ditampilkan
-     | (tidak ada lagi tanda "-").
-     */
+    |--------------------------------------------------------------------------
+    | INFORMASI PELATIHAN
+    |--------------------------------------------------------------------------
+    | Provinsi pelatihan bersumber dari trainings.province_id
+    | melalui relasi $training->province.
+    |
+    | Tidak mengambil provinsi peserta untuk bagian ini.
+    */
+
     $details = collect([
-        ['Nama Pelatihan',     $training->name],
+        ['Nama Pelatihan', $training->name],
+        ['Provinsi Pelatihan', $training->province?->name],
         ['Kategori Pelatihan', $training->category?->name],
-        ['Penyelenggara',      $training->organizer],
-        ['Angkatan',           $training->batch_number ?: $training->angkatan],
-        ['Sumber Dana',        $training->funding_source ?: $training->sumber_dana],
-        ['Jumlah JPL',         $training->jpl !== null ? $training->jpl . ' JPL' : null],
-        ['Durasi',             $effectiveDuration !== null ? $effectiveDuration . ' Hari' : null],
-        ['Tanggal Mulai',      $formatDate($training->start_date)],
-        ['Tanggal Selesai',    $formatDate($training->end_date)],
-        ['Kabupaten/Kota',     $training->district],
+        ['Penyelenggara', $training->organizer],
+        ['Angkatan', $training->batch_number ?: $training->angkatan],
+        ['Sumber Dana', $training->funding_source ?: $training->sumber_dana],
+        ['Jumlah JPL', $training->jpl !== null ? $training->jpl . ' JPL' : null],
+        ['Durasi', $effectiveDuration !== null ? $effectiveDuration . ' Hari' : null],
+        ['Tanggal Mulai', $formatDate($training->start_date)],
+        ['Tanggal Selesai', $formatDate($training->end_date)],
+        ['Kabupaten/Kota Pelatihan', $training->district],
     ])->filter(fn ($row) => filled($row[1]))->values();
 
     /*
-     | Kolom tabel peserta. Kolom yang seluruh barisnya kosong
-     | di halaman ini disembunyikan.
-     */
+    |--------------------------------------------------------------------------
+    | KOLOM PESERTA
+    |--------------------------------------------------------------------------
+    | province = participants.province
+    | participant_district = participants.district
+    |
+    | Kedua kolom ini adalah data asal masing-masing peserta,
+    | bukan data provinsi/kabupaten pelaksanaan pelatihan.
+    */
+
     $columns = [
-        ['key' => 'nip',                  'label' => 'NIP',            'class' => 'nowrap'],
-        ['key' => 'nik',                  'label' => 'NIK',            'class' => 'nowrap'],
-        ['key' => 'gender',               'label' => 'Jenis Kelamin',  'class' => 'nowrap'],
-        ['key' => 'profession',           'label' => 'Profesi',        'class' => ''],
-        ['key' => 'position',             'label' => 'Jabatan',        'class' => ''],
-        ['key' => 'rank',                 'label' => 'Pangkat',        'class' => 'rank'],
-        ['key' => 'institution',          'label' => 'Instansi',       'class' => ''],
-        ['key' => 'unit',                 'label' => 'Unit Kerja',     'class' => ''],
-        ['key' => 'participant_district', 'label' => 'Kabupaten/Kota', 'class' => ''],
-        ['key' => 'province',             'label' => 'Provinsi',       'class' => ''],
-        ['key' => 'certificate_number',   'label' => 'No. Sertifikat', 'class' => 'nowrap'],
+        ['key' => 'nip', 'label' => 'NIP', 'class' => 'nowrap'],
+        ['key' => 'nik', 'label' => 'NIK', 'class' => 'nowrap'],
+        ['key' => 'gender', 'label' => 'Jenis Kelamin', 'class' => 'nowrap'],
+        ['key' => 'profession', 'label' => 'Profesi', 'class' => ''],
+        ['key' => 'position', 'label' => 'Jabatan', 'class' => ''],
+        ['key' => 'rank', 'label' => 'Pangkat', 'class' => 'rank'],
+        ['key' => 'institution', 'label' => 'Instansi', 'class' => ''],
+        ['key' => 'unit', 'label' => 'Unit Kerja', 'class' => ''],
+        ['key' => 'participant_district', 'label' => 'Kabupaten/Kota Peserta', 'class' => ''],
+        ['key' => 'province', 'label' => 'Provinsi Peserta', 'class' => ''],
+        ['key' => 'certificate_number', 'label' => 'No. Sertifikat', 'class' => 'nowrap'],
     ];
 
     $pageRows = $participants->getCollection();
 
     $visibleColumns = collect($columns)
-        ->filter(fn ($col) => $pageRows->contains(fn ($p) => filled($p->{$col['key']})))
+        ->filter(function ($col) use ($pageRows) {
+            return $pageRows->contains(function ($participant) use ($col) {
+                return filled(data_get($participant, $col['key']));
+            });
+        })
         ->values();
 
-    $showStatus = $pageRows->contains(fn ($p) => filled($p->participation_status ?? null));
+    $showStatus = $pageRows->contains(function ($participant) {
+        return filled($participant->participation_status ?? null);
+    });
 
     $colspan = 2 + $visibleColumns->count() + ($showStatus ? 1 : 0);
 @endphp
@@ -832,7 +823,7 @@
                 INFORMASI PROGRAM
             </div>
 
-            <h1>Detail <span>Pelatihan</span></h1>
+            <h1>Detail Pelatihan</h1>
 
             <p>
                 Informasi lengkap program pelatihan beserta daftar peserta
@@ -879,15 +870,12 @@
             </div>
 
             <div>
-                <small>
-                    Durasi Pelatihan
-                    @if ($isDurationManual)
-                    @endif
-                </small>
+                <small>Durasi Pelatihan</small>
                 <strong>{{ $effectiveDuration ?? 0 }}</strong>
-                <small>
-                    Hari pelatihan dilaksanakan
-                </small>
+                <small>Hari pelatihan dilaksanakan</small>
+                @if ($isDurationManual)
+                    <span class="badge-manual">Durasi Manual</span>
+                @endif
             </div>
         </div>
 
@@ -952,7 +940,6 @@
         <div class="panel-body">
 
             <div class="detail-grid">
-
                 @foreach ($details as $row)
                     <div class="detail-item">
                         <div class="detail-label">{{ $row[0] }}</div>
@@ -961,25 +948,35 @@
                             {{ $row[1] }}
 
                             @if ($row[0] === 'Durasi' && $isDurationManual)
+                                <span class="badge-manual">Manual</span>
                             @endif
                         </div>
 
                         @if ($row[0] === 'Durasi' && $isDurationManual)
                             <div class="detail-sub">
                                 @if ($importedDuration !== null)
-                                    pelatihan dilaksanakan
+                                    Durasi hasil import Excel: {{ $importedDuration }} hari.
+                                @else
+                                    Durasi ditentukan secara manual.
                                 @endif
+
                                 @if (filled($training->duration_note))
+                                    <br>Catatan: {{ $training->duration_note }}
                                 @endif
                             </div>
                         @endif
                     </div>
                 @endforeach
-
             </div>
 
-        </div>
+            @if (filled($training->description))
+                <div class="description">
+                    <h3>Deskripsi Pelatihan</h3>
+                    <p>{{ $training->description }}</p>
+                </div>
+            @endif
 
+        </div>
     </section>
 
     {{-- DAFTAR PESERTA --}}
@@ -998,7 +995,7 @@
 
                 <div>
                     <h2>Daftar Peserta Pelatihan</h2>
-                    <p>Peserta yang terhubung dengan program pelatihan ini</p>
+                    <p>Data asal dan identitas masing-masing peserta</p>
                 </div>
             </div>
 
@@ -1082,7 +1079,6 @@
                 <tbody>
 
                     @forelse ($participants as $index => $participant)
-
                         <tr>
                             <td class="number">
                                 {{ $participants->firstItem() + $index }}
@@ -1093,7 +1089,9 @@
                             </td>
 
                             @foreach ($visibleColumns as $col)
-                                @php $cell = $participant->{$col['key']}; @endphp
+                                @php
+                                    $cell = data_get($participant, $col['key']);
+                                @endphp
 
                                 <td class="{{ $col['class'] === 'rank' ? '' : $col['class'] }}">
                                     @if (filled($cell))
@@ -1112,7 +1110,7 @@
                                         $participantStatus = $participant->participation_status ?? '';
                                     @endphp
 
-                                    @if (strtolower($participantStatus) === 'selesai')
+                                    @if (strtolower(trim($participantStatus)) === 'selesai')
                                         <span class="status">{{ $participantStatus }}</span>
                                     @elseif ($participantStatus !== '')
                                         <span class="status status-other">{{ $participantStatus }}</span>
@@ -1122,7 +1120,6 @@
                         </tr>
 
                     @empty
-
                         <tr>
                             <td colspan="{{ $colspan }}">
                                 <div class="empty">
@@ -1148,7 +1145,6 @@
                                 </div>
                             </td>
                         </tr>
-
                     @endforelse
 
                 </tbody>

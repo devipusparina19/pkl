@@ -626,6 +626,9 @@
 
                             <div class="arta-meta">File: <b>{{ $preview['file_name'] }}</b></div>
                             <div class="arta-meta">Pelatihan: <b>{{ $preview['training_name'] }}</b></div>
+                            @if (!empty($preview['training_province']))
+                                <div class="arta-meta">Provinsi Pelatihan: <b>{{ $preview['training_province'] }}</b></div>
+                            @endif
 
                             @if (!empty($preview['organizer']))
                                 <div class="arta-meta">Kerja sama: <b>{{ $preview['organizer'] }}</b></div>
@@ -750,6 +753,7 @@
                                     <th>Nama peserta</th>
                                     <th>NIP / NIK</th>
                                     <th>Kab/Kota di Excel</th>
+                                    <th>Provinsi Peserta di Excel</th>
                                     <th>Kab/Kota terbaca</th>
                                     <th>Status</th>
                                 </tr>
@@ -763,6 +767,7 @@
                                         <td class="{{ $pvRow['status'] === 'ok' ? '' : 'raw' }}">
                                             {{ $pvRow['district_raw'] !== '' ? $pvRow['district_raw'] : '(kosong)' }}
                                         </td>
+                                        <td>{{ $pvRow['province_raw'] ?? $pvRow['province'] ?? '-' }}</td>
                                         <td>{{ $pvRow['district'] ?? '-' }}</td>
                                         <td>
                                             @if ($pvRow['status'] === 'ok')
@@ -878,6 +883,10 @@
 
                             @if (!empty($result['training_name']))
                                 <div class="arta-meta">Pelatihan: <b>{{ $result['training_name'] }}</b></div>
+                            @endif
+
+                            @if (!empty($result['training_province']))
+                                <div class="arta-meta">Provinsi Pelatihan: <b>{{ $result['training_province'] }}</b></div>
                             @endif
 
                             @if (!empty($result['file_name']))

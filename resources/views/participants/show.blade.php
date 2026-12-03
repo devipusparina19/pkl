@@ -420,6 +420,10 @@
                     <dd>{{ $participant->institution ?: '-' }}</dd>
                 </div>
                 <div>
+                    <dt>Provinsi Peserta</dt>
+                    <dd>{{ $participant->province ?: '-' }}</dd>
+                </div>
+                <div>
                     <dt>Kabupaten/Kota/Mitra/Mandiri</dt>
                     <dd>{{ $participant->district ?: '-' }}</dd>
                 </div>

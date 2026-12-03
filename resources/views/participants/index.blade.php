@@ -532,7 +532,7 @@
                 Cari Peserta
             </h2>
 
-            <p>Cari berdasarkan nama, NIK, NIP, instansi, atau kabupaten/kota.</p>
+            <p>Cari berdasarkan nama, NIK, NIP, instansi, provinsi, atau kabupaten/kota.</p>
 
             <form method="GET" action="{{ route('participants.index') }}" class="pp-row" data-keep-scroll>
 
@@ -552,7 +552,7 @@
                         name="search"
                         value="{{ $search }}"
                         class="pp-input"
-                        placeholder="Cari nama, NIK, NIP, instansi, atau kabupaten/kota..."
+                        placeholder="Cari nama, NIK, NIP, instansi, provinsi, atau kabupaten/kota..."
                         aria-label="Cari peserta">
                 </div>
 
@@ -650,6 +650,7 @@
                         <th scope="col">EMAIL</th>
                         <th scope="col">NOMOR TELEPON</th>
                         <th scope="col">INSTANSI/UNIT KERJA</th>
+                        <th scope="col">PROVINSI PESERTA</th>
                         <th scope="col">KABUPATEN/KOTA/MITRA/MANDIRI</th>
                         <th scope="col">AKSI</th>
                     </tr>
@@ -685,6 +686,7 @@
                             <td data-label="Email">{{ $participant->email ?: '-' }}</td>
                             <td data-label="Nomor Telepon">{{ $participant->phone ?: '-' }}</td>
                             <td data-label="Instansi/Unit Kerja">{{ $participant->institution ?: '-' }}</td>
+                            <td data-label="Provinsi Peserta">{{ $participant->province ?: '-' }}</td>
                             <td data-label="Kabupaten/Kota/Mitra">{{ $participant->district ?: '-' }}</td>
 
                             <td data-label="Aksi">
@@ -722,7 +724,7 @@
 
                     @empty
                         <tr>
-                            <td colspan="11" class="pp-empty">
+                            <td colspan="12" class="pp-empty">
 
                                 @if ($search !== '')
                                     Data peserta tidak ditemukan untuk pencarian tersebut.

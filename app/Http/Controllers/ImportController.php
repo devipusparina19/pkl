@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Imports\TrainingImport;
+use App\Models\Training;
 use App\Models\FundingSource;
+use App\Models\Province;
 use App\Models\TrainingCategory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -140,6 +142,9 @@ class ImportController extends Controller
                 'token' => $token,
                 'file_name' => $file->getClientOriginalName(),
                 'training_name' => $meta['training_name'],
+                'province' => $meta['province_name'],
+                'province_id' => $meta['province_id'],
+                'training_province' => $meta['province_name'],
                 'organizer' => $meta['cooperation'],
                 'start_date' => $meta['start_date'],
                 'end_date' => $meta['end_date'],
@@ -260,6 +265,7 @@ class ImportController extends Controller
                     'district_summary' => $districtSummary,
                     'errors' => $errors,
                     'training_name' => $meta['training_name'],
+                    'training_province' => $meta['province_name'],
                     'file_name' => $originalName,
                 ]);
         } catch (ValidationException $e) {
@@ -400,6 +406,8 @@ class ImportController extends Controller
             batchNumber: trim((string) ($validated['angkatan'] ?? '')),
             fundingSource: $validated['sumber_dana'],
             trainingName: $meta['training_name'],
+            provinceId: (int) $meta['province_id'],
+            provinceName: $meta['province_name'],
             facilitation: '',
             organizer: $meta['cooperation'],
             startDate: $meta['start_date'],
@@ -417,7 +425,7 @@ class ImportController extends Controller
     /**
      * Membaca metadata pelatihan (nama, kerja sama, tanggal) dari bagian atas Excel.
      *
-     * @return array{training_name: string, cooperation: string, start_date: string, end_date: string}
+     * @return array{training_name: string, cooperation: string, province: string, start_date: string, end_date: string}
      */
     private function readMetadata(string $absolutePath): array
     {
@@ -449,8 +457,22 @@ class ImportController extends Controller
                 'mitra kerjasama',
             ]);
 
-            // BARIS 5: rentang tanggal pelatihan.
-            $dateText = $this->getRowValue($sheet, 5, [
+            // BARIS 5: provinsi pelatihan. Nilai dicocokkan ke Master Data provinces.
+            $provinceRaw = $this->readProvinceRow($sheet);
+            if ($provinceRaw === '') {
+                throw new \RuntimeException('Provinsi pelatihan tidak ditemukan pada Excel baris 5.');
+            }
+
+            $provinceKey = $this->normalizeText(preg_replace('/^\s*provinsi\s*/iu', '', $provinceRaw) ?? $provinceRaw);
+            $province = Province::query()->where('is_active', true)->get(['id', 'name'])
+                ->first(fn ($item) => $this->normalizeText($item->name) === $provinceKey);
+
+            if (!$province) {
+                throw new \RuntimeException('Provinsi "' . $provinceRaw . '" pada baris 5 tidak ditemukan atau tidak aktif di Master Data Provinsi. Tambahkan/aktifkan provinsi tersebut di Master Data, lalu unggah ulang.');
+            }
+
+            // BARIS 6: rentang tanggal pelatihan.
+            $dateText = $this->getRowValue($sheet, 6, [
                 'tanggal pelaksanaan',
                 'tanggal pelatihan',
                 'waktu pelaksanaan',
@@ -462,6 +484,8 @@ class ImportController extends Controller
             return [
                 'training_name' => $trainingName,
                 'cooperation' => $cooperation,
+                'province_id' => (int) $province->id,
+                'province_name' => $province->name,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
             ];
@@ -471,6 +495,31 @@ class ImportController extends Controller
                 unset($spreadsheet);
             }
         }
+    }
+
+    /**
+     * Membaca provinsi dari baris 5. Template dapat menulis "PROVINSI NAMA"
+     * dalam satu sel atau label "Provinsi" dan nama pada sel berikutnya.
+     */
+    private function readProvinceRow($sheet): string
+    {
+        $lastColumn = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
+        $values = [];
+        for ($col = 1; $col <= $lastColumn; $col++) {
+            $value = trim((string) $sheet->getCell([$col, 5])->getFormattedValue());
+            if ($value !== '') $values[] = $value;
+        }
+        if (!$values) return '';
+
+        foreach ($values as $index => $value) {
+            if (preg_match('/^provinsi\s*[:\-]?\s*(.+)$/iu', $value, $m)) {
+                return trim($m[1]);
+            }
+            if ($this->normalizeText($value) === 'provinsi') {
+                return trim($values[$index + 1] ?? '');
+            }
+        }
+        return trim($values[0]);
     }
 
     private function deleteTempFile(?string $relativePath): void

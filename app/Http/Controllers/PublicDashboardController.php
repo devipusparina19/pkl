@@ -12,14 +12,23 @@ class PublicDashboardController extends Controller
     private const FUNDING_EXPR = "COALESCE(NULLIF(TRIM(trainings.funding_source), ''), 'Tidak disebutkan')";
 
     /* ============================================================
-     | Filter bertingkat: tahun > provinsi > kab/kota > sumber dana
-     | Pilihan yang tidak valid dikosongkan otomatis.
+     | DASHBOARD
+     | Filter bertingkat:
+     | Tahun > Provinsi Pelatihan > Kab/Kota Peserta > Sumber Dana
+     |
+     | Provinsi       : trainings.province_id -> provinces.id
+     | Kab/Kota       : participants.district
+     | Sumber Dana    : trainings.funding_source
      * ============================================================ */
 
     public function index(Request $request)
     {
+        /* ---------- Tahun ---------- */
+
         $years = $this->getAvailableTrainingYears();
         $year = $this->resolveYear($request, $years);
+
+        /* ---------- Filter aktif ---------- */
 
         $filters = [
             'year'     => $year,
@@ -28,66 +37,108 @@ class PublicDashboardController extends Controller
             'funding'  => trim((string) $request->input('funding_source', '')),
         ];
 
-        // Provinsi: yang ada datanya pada tahun terpilih.
+        /* ---------- Opsi provinsi pelatihan ---------- */
+
         $provinces = $this->participantOptions($filters, 'province');
-        if ($filters['province'] !== '' && !$provinces->contains($filters['province'])) {
+
+        if (
+            $filters['province'] !== '' &&
+            !$provinces->contains($filters['province'])
+        ) {
             $filters['province'] = '';
         }
 
-        // Kab/Kota: sesuai provinsi terpilih (atau semua provinsi).
+        /* ---------- Opsi kabupaten/kota peserta ---------- */
+
         $districts = $this->participantOptions($filters, 'district');
-        if ($filters['district'] !== '' && !$districts->contains($filters['district'])) {
+
+        if (
+            $filters['district'] !== '' &&
+            !$districts->contains($filters['district'])
+        ) {
             $filters['district'] = '';
         }
 
-        // Sumber dana: sesuai provinsi dan kab/kota terpilih.
+        /* ---------- Opsi sumber dana ---------- */
+
         $fundingSources = $this->fundingOptions($filters);
-        if ($filters['funding'] !== '' && !$fundingSources->contains($filters['funding'])) {
+
+        if (
+            $filters['funding'] !== '' &&
+            !$fundingSources->contains($filters['funding'])
+        ) {
             $filters['funding'] = '';
         }
 
-        /* ---------- Total ---------- */
+        /* ========================================================
+         | TOTAL PELATIHAN
+         * ======================================================== */
 
         $totalTrainings = ($filters['province'] !== '' || $filters['district'] !== '')
-            ? (int) $this->historyQuery($filters)->distinct()->count('trainings.id')
+            ? (int) $this->historyQuery($filters)
+                ->distinct()
+                ->count('trainings.id')
             : (int) Training::query()
                 ->whereYear('start_date', $year)
                 ->when($filters['funding'] !== '', function ($q) use ($filters) {
-                    $q->whereRaw(self::FUNDING_EXPR . ' = ?', [$filters['funding']]);
+                    $q->whereRaw(
+                        self::FUNDING_EXPR . ' = ?',
+                        [$filters['funding']]
+                    );
                 })
                 ->count();
+
+        /* ========================================================
+         | TOTAL PESERTA
+         * ======================================================== */
 
         $totalParticipants = (int) $this->historyQuery($filters)
             ->distinct()
             ->count('training_histories.participant_id');
 
-        /* ---------- Rekap wilayah ---------- */
+        /* ========================================================
+         | REKAP KABUPATEN/KOTA
+         * ======================================================== */
 
         $trainingByDistrict = $this->historyQuery($filters)
             ->whereNotNull('participants.district')
             ->whereRaw("TRIM(participants.district) != ''")
-            ->selectRaw('TRIM(participants.district) AS district, COUNT(DISTINCT participants.id) AS total')
+            ->selectRaw('
+                TRIM(participants.district) AS district,
+                COUNT(DISTINCT participants.id) AS total
+            ')
             ->groupByRaw('TRIM(participants.district)')
             ->orderByDesc('total')
             ->orderBy('district')
             ->get();
 
-        /* ---------- Jenis kelamin ---------- */
+        /* ========================================================
+         | JENIS KELAMIN
+         * ======================================================== */
 
         $genderBase = $this->historyQuery($filters)
             ->whereNotNull('participants.gender')
             ->selectRaw("
                 training_histories.participant_id AS participant_id,
                 CASE
-                    WHEN LOWER(TRIM(participants.gender)) IN ('l', 'laki-laki', 'laki laki', 'laki') THEN 'L'
-                    WHEN LOWER(TRIM(participants.gender)) IN ('p', 'perempuan') THEN 'P'
+                    WHEN LOWER(TRIM(participants.gender))
+                        IN ('l', 'laki-laki', 'laki laki', 'laki')
+                        THEN 'L'
+
+                    WHEN LOWER(TRIM(participants.gender))
+                        IN ('p', 'perempuan')
+                        THEN 'P'
+
                     ELSE NULL
                 END AS gender_code
             ");
 
         $genderCounts = DB::query()
             ->fromSub($genderBase, 'gender_data')
-            ->selectRaw('gender_code, COUNT(DISTINCT participant_id) AS total')
+            ->selectRaw('
+                gender_code,
+                COUNT(DISTINCT participant_id) AS total
+            ')
             ->whereNotNull('gender_code')
             ->groupBy('gender_code')
             ->get()
@@ -98,7 +149,10 @@ class PublicDashboardController extends Controller
             'P' => (int) ($genderCounts->get('P')->total ?? 0),
         ];
 
-        /* ---------- Profesi (5 tertinggi dan 5 terendah) ---------- */
+        /* ========================================================
+         | PROFESI
+         | 5 tertinggi dan 5 terendah
+         * ======================================================== */
 
         $professionBase = $this->historyQuery($filters)
             ->whereNotNull('participants.profession')
@@ -110,15 +164,30 @@ class PublicDashboardController extends Controller
 
         $counts = DB::query()
             ->fromSub($professionBase, 'profession_data')
-            ->selectRaw('profession_name AS name, COUNT(DISTINCT participant_id) AS total')
+            ->selectRaw('
+                profession_name AS name,
+                COUNT(DISTINCT participant_id) AS total
+            ')
             ->groupBy('profession_name')
             ->get()
-            ->keyBy(fn ($item) => mb_strtolower(trim((string) $item->name)));
+            ->keyBy(
+                fn ($item) => mb_strtolower(trim((string) $item->name))
+            );
 
+        /*
+         * Gabungkan master jenis tenaga kesehatan
+         * dengan profesi yang benar-benar ada pada data peserta.
+         */
         $names = collect();
 
-        foreach (HealthWorkerType::query()->where('is_active', true)->orderBy('name')->get() as $type) {
+        foreach (
+            HealthWorkerType::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get() as $type
+        ) {
             $name = trim((string) $type->name);
+
             if ($name !== '') {
                 $names->put(mb_strtolower($name), $name);
             }
@@ -126,6 +195,7 @@ class PublicDashboardController extends Controller
 
         foreach ($counts as $key => $item) {
             $name = trim((string) $item->name);
+
             if ($name !== '' && !$names->has($key)) {
                 $names->put($key, $name);
             }
@@ -134,26 +204,45 @@ class PublicDashboardController extends Controller
         $nakes = $names
             ->map(fn ($name, $key) => (object) [
                 'name'  => $name,
-                'total' => $counts->get($key) ? (int) $counts->get($key)->total : 0,
+                'total' => $counts->get($key)
+                    ? (int) $counts->get($key)->total
+                    : 0,
             ])
             ->values();
 
-        $topNakes = $nakes->sortByDesc('total')->take(5)->values();
-        $bottomNakes = $nakes->sortBy('total')->take(5)->values();
+        $topNakes = $nakes
+            ->sortByDesc('total')
+            ->take(5)
+            ->values();
+
+        $bottomNakes = $nakes
+            ->sortBy('total')
+            ->take(5)
+            ->values();
+
+        /* ========================================================
+         | KIRIM DATA KE VIEW
+         * ======================================================== */
 
         return view('public.dashboard', [
             'year'               => $year,
             'years'              => $years,
+
             'province'           => $filters['province'],
             'provinces'          => $provinces,
+
             'district'           => $filters['district'],
             'districts'          => $districts,
+
             'fundingSource'      => $filters['funding'],
             'fundingSources'     => $fundingSources,
+
             'totalTrainings'     => $totalTrainings,
             'totalParticipants'  => $totalParticipants,
+
             'trainingByDistrict' => $trainingByDistrict,
             'genderStats'        => $genderStats,
+
             'topNakes'           => $topNakes,
             'bottomNakes'        => $bottomNakes,
         ]);
@@ -161,73 +250,177 @@ class PublicDashboardController extends Controller
 
     /* ============================================================
      | QUERY BERSAMA
+     | Pelatihan > Riwayat > Peserta
+     |
+     | Provinsi berasal dari trainings.province_id.
+     | Kabupaten/kota berasal dari participants.district.
      * ============================================================ */
 
-    /** Pelatihan > riwayat > peserta, mengikuti seluruh filter aktif. */
     private function historyQuery(array $filters)
     {
         $query = DB::table('trainings')
-            ->join('training_histories', 'training_histories.training_id', '=', 'trainings.id')
-            ->join('participants', 'participants.id', '=', 'training_histories.participant_id')
+            ->join(
+                'training_histories',
+                'training_histories.training_id',
+                '=',
+                'trainings.id'
+            )
+            ->join(
+                'participants',
+                'participants.id',
+                '=',
+                'training_histories.participant_id'
+            )
+            ->leftJoin(
+                'provinces',
+                'provinces.id',
+                '=',
+                'trainings.province_id'
+            )
             ->whereYear('trainings.start_date', $filters['year']);
 
+        /* Filter provinsi pelatihan */
         if (($filters['province'] ?? '') !== '') {
-            $query->whereRaw('TRIM(participants.province) = ?', [$filters['province']]);
+            $query->whereRaw(
+                'TRIM(provinces.name) = ?',
+                [$filters['province']]
+            );
         }
 
+        /* Filter kabupaten/kota peserta */
         if (($filters['district'] ?? '') !== '') {
-            $query->whereRaw('TRIM(participants.district) = ?', [$filters['district']]);
+            $query->whereRaw(
+                'TRIM(participants.district) = ?',
+                [$filters['district']]
+            );
         }
 
+        /* Filter sumber dana pelatihan */
         if (($filters['funding'] ?? '') !== '') {
-            $query->whereRaw(self::FUNDING_EXPR . ' = ?', [$filters['funding']]);
+            $query->whereRaw(
+                self::FUNDING_EXPR . ' = ?',
+                [$filters['funding']]
+            );
         }
 
         return $query;
     }
 
-    /**
-     * Opsi provinsi / kab/kota yang ADA datanya pada tahun terpilih.
-     * Kab/kota menyesuaikan provinsi yang dipilih.
-     */
+    /* ============================================================
+     | OPSI FILTER PROVINSI DAN KABUPATEN/KOTA
+     |
+     | Province : provinces.name berdasarkan trainings.province_id
+     | District : participants.district
+     * ============================================================ */
+
     private function participantOptions(array $filters, string $column)
     {
         if (!in_array($column, ['province', 'district'], true)) {
             return collect();
         }
 
-        $query = DB::table('participants')
-            ->join('training_histories', 'training_histories.participant_id', '=', 'participants.id')
-            ->join('trainings', 'trainings.id', '=', 'training_histories.training_id')
+        $query = DB::table('trainings')
+            ->join(
+                'training_histories',
+                'training_histories.training_id',
+                '=',
+                'trainings.id'
+            )
+            ->join(
+                'participants',
+                'participants.id',
+                '=',
+                'training_histories.participant_id'
+            )
             ->whereYear('trainings.start_date', $filters['year']);
 
-        if ($column === 'district' && ($filters['province'] ?? '') !== '') {
-            $query->whereRaw('TRIM(participants.province) = ?', [$filters['province']]);
+        /* ---------- Opsi provinsi pelatihan ---------- */
+
+        if ($column === 'province') {
+            return $query
+                ->join(
+                    'provinces',
+                    'provinces.id',
+                    '=',
+                    'trainings.province_id'
+                )
+                ->whereNotNull('provinces.name')
+                ->whereRaw("TRIM(provinces.name) != ''")
+                ->selectRaw('TRIM(provinces.name) AS name')
+                ->distinct()
+                ->orderBy('name')
+                ->pluck('name');
+        }
+
+        /* ---------- Opsi kabupaten/kota peserta ---------- */
+
+        if (($filters['province'] ?? '') !== '') {
+            $query->join(
+                'provinces',
+                'provinces.id',
+                '=',
+                'trainings.province_id'
+            );
+
+            $query->whereRaw(
+                'TRIM(provinces.name) = ?',
+                [$filters['province']]
+            );
         }
 
         return $query
-            ->whereNotNull("participants.{$column}")
-            ->whereRaw("TRIM(participants.{$column}) != ''")
-            ->selectRaw("TRIM(participants.{$column}) AS name")
+            ->whereNotNull('participants.district')
+            ->whereRaw("TRIM(participants.district) != ''")
+            ->selectRaw('TRIM(participants.district) AS name')
             ->distinct()
             ->orderBy('name')
             ->pluck('name');
     }
 
-    /** Sumber dana dari pelatihan yang diikuti peserta sesuai provinsi dan kab/kota. */
+    /* ============================================================
+     | OPSI SUMBER DANA
+     |
+     | Berdasarkan pelatihan pada tahun terpilih,
+     | provinsi pelatihan, dan kabupaten/kota peserta.
+     * ============================================================ */
+
     private function fundingOptions(array $filters)
     {
         $query = DB::table('trainings')
-            ->join('training_histories', 'training_histories.training_id', '=', 'trainings.id')
-            ->join('participants', 'participants.id', '=', 'training_histories.participant_id')
+            ->join(
+                'training_histories',
+                'training_histories.training_id',
+                '=',
+                'trainings.id'
+            )
+            ->join(
+                'participants',
+                'participants.id',
+                '=',
+                'training_histories.participant_id'
+            )
+            ->leftJoin(
+                'provinces',
+                'provinces.id',
+                '=',
+                'trainings.province_id'
+            )
             ->whereYear('trainings.start_date', $filters['year']);
 
+        /* Filter provinsi pelatihan */
         if (($filters['province'] ?? '') !== '') {
-            $query->whereRaw('TRIM(participants.province) = ?', [$filters['province']]);
+            $query->whereRaw(
+                'TRIM(provinces.name) = ?',
+                [$filters['province']]
+            );
         }
 
+        /* Filter kabupaten/kota peserta */
         if (($filters['district'] ?? '') !== '') {
-            $query->whereRaw('TRIM(participants.district) = ?', [$filters['district']]);
+            $query->whereRaw(
+                'TRIM(participants.district) = ?',
+                [$filters['district']]
+            );
         }
 
         return $query
@@ -238,15 +431,18 @@ class PublicDashboardController extends Controller
     }
 
     /* ============================================================
-     | TAHUN
+     | TAHUN PELATIHAN
      * ============================================================ */
 
     private function getAvailableTrainingYears()
     {
-        $query = Training::query()->whereNotNull('start_date');
+        $query = Training::query()
+            ->whereNotNull('start_date');
 
         if (DB::connection()->getDriverName() === 'sqlite') {
-            $query->selectRaw("CAST(strftime('%Y', start_date) AS INTEGER) AS year");
+            $query->selectRaw(
+                "CAST(strftime('%Y', start_date) AS INTEGER) AS year"
+            );
         } else {
             $query->selectRaw('YEAR(start_date) AS year');
         }
@@ -260,15 +456,24 @@ class PublicDashboardController extends Controller
             ->values();
     }
 
+    /* ============================================================
+     | RESOLVE TAHUN AKTIF
+     * ============================================================ */
+
     private function resolveYear(Request $request, $years): int
     {
         $requestedYear = (int) $request->input('year');
 
         if ($years->isEmpty()) {
-            return $requestedYear > 0 ? $requestedYear : (int) now()->year;
+            return $requestedYear > 0
+                ? $requestedYear
+                : (int) now()->year;
         }
 
-        if ($requestedYear > 0 && $years->contains($requestedYear)) {
+        if (
+            $requestedYear > 0 &&
+            $years->contains($requestedYear)
+        ) {
             return $requestedYear;
         }
 

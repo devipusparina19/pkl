@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Data Pelatihan')
@@ -9,11 +10,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-    /* =====================================================
-       PREMIUM BLUE EDITORIAL — DATA PELATIHAN
-       Semua selector di-scope ke .tp agar tidak bentrok
-       dengan layouts.app.
-       ===================================================== */
     .tp {
         --navy: #081B33;
         --midnight: #0B2545;
@@ -67,7 +63,7 @@
         border-radius: 6px;
     }
 
-    /* ---------- Header editorial ---------- */
+    /* HEADER */
     .tp .head {
         position: relative;
         isolation: isolate;
@@ -158,7 +154,7 @@
         color: rgba(255,255,255,.7);
     }
 
-    /* ---------- Notice ---------- */
+    /* NOTIFICATION */
     .tp .notice {
         display: flex;
         align-items: flex-start;
@@ -192,7 +188,7 @@
         border: 1px solid var(--danger-line);
     }
 
-    /* ---------- Pencarian + filter bertingkat ---------- */
+    /* FILTER */
     .tp .fbox {
         margin-bottom: 18px;
         padding: 20px;
@@ -297,7 +293,7 @@
         box-shadow: 0 0 0 4px rgba(52,120,246,.16);
     }
 
-    /* ---------- Buttons ---------- */
+    /* BUTTONS */
     .tp .btn {
         display: inline-flex;
         align-items: center;
@@ -378,7 +374,7 @@
         border-radius: 10px;
     }
 
-    /* ---------- Active filter ---------- */
+    /* ACTIVE FILTER */
     .tp .active-filter {
         display: flex;
         align-items: center;
@@ -410,7 +406,7 @@
         font-size: 14px;
     }
 
-    /* ---------- Table ---------- */
+    /* TABLE */
     .tp .panel {
         overflow: hidden;
         border: 1px solid var(--border);
@@ -541,7 +537,7 @@
         color: var(--navy);
     }
 
-    /* ---------- Pagination (Laravel default view) ---------- */
+    /* PAGINATION */
     .tp .pager {
         display: flex;
         align-items: center;
@@ -620,7 +616,7 @@
         }
     }
 
-    /* ---------- Responsive ---------- */
+    /* RESPONSIVE */
     @media (max-width: 1200px) {
         .tp .fgrid {
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -657,7 +653,6 @@
             display: none;
         }
 
-        /* tabel menjadi kartu per baris, tanpa scroll horizontal */
         .tp .table-wrap {
             overflow: visible;
         }
@@ -745,16 +740,19 @@
     $districts = $districts ?? collect();
     $fundingSources = $fundingSources ?? collect();
 
-    $hasFilter = $search !== '' || $year !== '' || $trainingName !== ''
-        || $province !== '' || $district !== '' || $fundingSource !== '';
+    $hasFilter = $search !== ''
+        || $year !== ''
+        || $trainingName !== ''
+        || $province !== ''
+        || $district !== ''
+        || $fundingSource !== '';
 
-    // Filter aktif ikut dibawa saat hapus agar kembali ke daftar yang sama.
     $listQuery = array_filter([
-        'search'         => $search,
-        'year'           => $year,
-        'training_name'  => $trainingName,
-        'province'       => $province,
-        'district'       => $district,
+        'search' => $search,
+        'year' => $year,
+        'training_name' => $trainingName,
+        'province' => $province,
+        'district' => $district,
         'funding_source' => $fundingSource,
     ], fn ($v) => $v !== '' && $v !== null);
 @endphp
@@ -765,7 +763,10 @@
     <header class="head">
         <div>
             <h1>Data pelatihan <span>terkelola rapi.</span></h1>
-            <p>Kelola dan pantau seluruh program pelatihan yang telah terdaftar dalam sistem.</p>
+            <p>
+                Kelola dan pantau seluruh program pelatihan yang telah terdaftar dalam sistem.
+                Provinsi yang ditampilkan merupakan provinsi lokasi/program pelatihan.
+            </p>
         </div>
 
         <div class="head-stat">
@@ -776,7 +777,9 @@
                 </svg>
                 Total pelatihan
             </small>
-            <strong id="tp-counter" data-target="{{ $trainings->total() }}">{{ $trainings->total() }}</strong>
+            <strong id="tp-counter" data-target="{{ $trainings->total() }}">
+                {{ $trainings->total() }}
+            </strong>
             <span>{{ $hasFilter ? 'Sesuai pencarian atau filter' : 'Seluruh data terdaftar' }}</span>
         </div>
     </header>
@@ -821,9 +824,7 @@
         </div>
     @endif
 
-    {{-- PENCARIAN + FILTER BERTINGKAT --}}
-    {{-- Urutan: Tahun > Nama Pelatihan > Provinsi > Kab/Kota > Sumber Dana.
-         Boleh berhenti di filter mana saja. Opsi mengikuti filter di sebelah kirinya. --}}
+    {{-- SEARCH AND FILTER --}}
     <section class="fbox" aria-label="Pencarian dan filter">
         <form method="GET" action="{{ route('trainings.index') }}" id="training-filter">
 
@@ -835,6 +836,7 @@
                         <circle cx="11" cy="11" r="8"/>
                         <path d="m21 21-4.3-4.3"/>
                     </svg>
+
                     <input
                         type="search"
                         id="training-search"
@@ -847,57 +849,110 @@
             </div>
 
             <div class="fgrid">
+
+                {{-- TAHUN --}}
                 <div>
                     <label for="year">Tahun</label>
                     <select name="year" id="year" class="select" data-cascade>
                         <option value="">Semua Tahun</option>
+
                         @foreach ($years as $availableYear)
-                            <option value="{{ $availableYear }}" @selected((string) $year === (string) $availableYear)>
+                            <option
+                                value="{{ $availableYear }}"
+                                @selected((string) $year === (string) $availableYear)
+                            >
                                 {{ $availableYear }}
                             </option>
                         @endforeach
                     </select>
                 </div>
 
+                {{-- NAMA PELATIHAN --}}
                 <div>
                     <label for="training_name">Nama Pelatihan</label>
-                    <select name="training_name" id="training_name" class="select" data-cascade data-resets="province,district,funding_source">
+                    <select
+                        name="training_name"
+                        id="training_name"
+                        class="select"
+                        data-cascade
+                        data-resets="province,district,funding_source"
+                    >
                         <option value="">Semua Pelatihan</option>
+
                         @foreach ($trainingNames as $item)
-                            <option value="{{ $item }}" @selected($trainingName === $item)>{{ $item }}</option>
+                            <option
+                                value="{{ $item }}"
+                                @selected($trainingName === $item)
+                            >
+                                {{ $item }}
+                            </option>
                         @endforeach
                     </select>
                 </div>
 
+                {{-- PROVINSI PELATIHAN --}}
                 <div>
-                    <label for="province">Provinsi</label>
-                    <select name="province" id="province" class="select" data-cascade data-resets="district,funding_source">
-                        <option value="">Semua Provinsi</option>
+                    <label for="province">Provinsi Pelatihan</label>
+                    <select
+                        name="province"
+                        id="province"
+                        class="select"
+                        data-cascade
+                        data-resets="district,funding_source"
+                    >
+                        <option value="">Semua Provinsi Pelatihan</option>
+
                         @foreach ($provinces as $item)
-                            <option value="{{ $item }}" @selected($province === $item)>{{ $item }}</option>
+                            <option
+                                value="{{ $item }}"
+                                @selected($province === $item)
+                            >
+                                {{ $item }}
+                            </option>
                         @endforeach
                     </select>
                 </div>
 
+                {{-- KABUPATEN/KOTA --}}
                 <div>
                     <label for="district">Kabupaten/Kota</label>
-                    <select name="district" id="district" class="select" data-cascade data-resets="funding_source">
+                    <select
+                        name="district"
+                        id="district"
+                        class="select"
+                        data-cascade
+                        data-resets="funding_source"
+                    >
                         <option value="">Semua Kab/Kota</option>
+
                         @foreach ($districts as $item)
-                            <option value="{{ $item }}" @selected($district === $item)>{{ $item }}</option>
+                            <option
+                                value="{{ $item }}"
+                                @selected($district === $item)
+                            >
+                                {{ $item }}
+                            </option>
                         @endforeach
                     </select>
                 </div>
 
+                {{-- SUMBER DANA --}}
                 <div>
                     <label for="funding_source">Sumber Dana</label>
                     <select name="funding_source" id="funding_source" class="select">
                         <option value="">Semua Sumber Dana</option>
+
                         @foreach ($fundingSources as $item)
-                            <option value="{{ $item }}" @selected($fundingSource === $item)>{{ $item }}</option>
+                            <option
+                                value="{{ $item }}"
+                                @selected($fundingSource === $item)
+                            >
+                                {{ $item }}
+                            </option>
                         @endforeach
                     </select>
                 </div>
+
             </div>
 
             <div class="fact">
@@ -920,7 +975,7 @@
         </form>
     </section>
 
-    {{-- FILTER AKTIF --}}
+    {{-- ACTIVE FILTER --}}
     <div class="active-filter">
         <span>Filter aktif:</span>
 
@@ -933,28 +988,39 @@
         </span>
 
         @if ($trainingName !== '')
-            <span class="chip">{{ $trainingName }}</span>
+            <span class="chip">
+                Pelatihan: {{ $trainingName }}
+            </span>
         @endif
 
         @if ($province !== '')
-            <span class="chip">{{ $province }}</span>
+            <span class="chip">
+                Provinsi Pelatihan: {{ $province }}
+            </span>
         @endif
 
         @if ($district !== '')
-            <span class="chip">{{ $district }}</span>
+            <span class="chip">
+                Kabupaten/Kota: {{ $district }}
+            </span>
         @endif
 
         @if ($fundingSource !== '')
-            <span class="chip">{{ $fundingSource }}</span>
+            <span class="chip">
+                Sumber Dana: {{ $fundingSource }}
+            </span>
         @endif
 
         @if ($search !== '')
-            <span class="chip">Kata kunci: {{ $search }}</span>
+            <span class="chip">
+                Kata kunci: {{ $search }}
+            </span>
         @endif
     </div>
 
-    {{-- TABEL --}}
+    {{-- TABLE --}}
     <section class="panel" aria-labelledby="tp-table-title">
+
         <div class="panel-top">
             <strong id="tp-table-title">Informasi program pelatihan</strong>
             <span>Geser tabel ke samping untuk melihat seluruh kolom.</span>
@@ -966,6 +1032,7 @@
                     <tr>
                         <th scope="col">No.</th>
                         <th scope="col">Nama Pelatihan</th>
+                        <th scope="col">Provinsi Pelatihan</th>
                         <th scope="col">Kategori</th>
                         <th scope="col">Kerja Sama</th>
                         <th scope="col">Angkatan</th>
@@ -980,19 +1047,35 @@
                 <tbody>
                     @forelse ($trainings as $training)
                         <tr>
-                            <td class="no" data-label="No.">{{ $trainings->firstItem() + $loop->index }}</td>
 
-                            <td class="nm" data-label="Nama Pelatihan">{{ $training->name ?: '-' }}</td>
+                            <td class="no" data-label="No.">
+                                {{ $trainings->firstItem() + $loop->index }}
+                            </td>
 
-                            <td data-label="Kategori">{{ $training->category?->name ?? '-' }}</td>
+                            <td class="nm" data-label="Nama Pelatihan">
+                                {{ $training->name ?: '-' }}
+                            </td>
 
-                            <td data-label="Kerja Sama">{{ $training->organizer ?: '-' }}</td>
+                            {{-- PROVINSI DIAMBIL DARI DATA PELATIHAN --}}
+                            <td data-label="Provinsi Pelatihan">
+                                {{ $training->training_province_name ?? $training->province?->name ?? '-' }}
+                            </td>
+
+                            <td data-label="Kategori">
+                                {{ $training->category?->name ?? '-' }}
+                            </td>
+
+                            <td data-label="Kerja Sama">
+                                {{ $training->organizer ?: '-' }}
+                            </td>
 
                             <td data-label="Angkatan">
                                 {{ filled($training->batch_number) ? $training->batch_number : '-' }}
                             </td>
 
-                            <td data-label="Sumber Dana">{{ $training->funding_source ?: '-' }}</td>
+                            <td data-label="Sumber Dana">
+                                {{ $training->funding_source ?: '-' }}
+                            </td>
 
                             <td data-label="JPL">
                                 {{ $training->jpl !== null ? $training->jpl : '-' }}
@@ -1009,7 +1092,7 @@
                             <td data-label="Aksi">
                                 <div class="actions">
 
-                                    {{-- TOMBOL LIHAT DETAIL --}}
+                                    {{-- DETAIL --}}
                                     <a
                                         class="btn btn-primary btn-sm"
                                         href="{{ route('trainings.show', $training) }}"
@@ -1022,7 +1105,7 @@
                                         Lihat
                                     </a>
 
-                                    {{-- TOMBOL EDIT --}}
+                                    {{-- EDIT --}}
                                     <a
                                         class="btn btn-secondary btn-sm"
                                         href="{{ route('trainings.edit', $training) }}"
@@ -1035,7 +1118,7 @@
                                         Edit
                                     </a>
 
-                                    {{-- TOMBOL HAPUS (filter aktif ikut dibawa agar kembali ke daftar yang sama) --}}
+                                    {{-- DELETE --}}
                                     <form
                                         method="POST"
                                         action="{{ route('trainings.destroy', ['training' => $training->id] + $listQuery) }}"
@@ -1062,11 +1145,13 @@
 
                                 </div>
                             </td>
+
                         </tr>
 
                     @empty
                         <tr>
-                            <td colspan="10" class="empty">
+                            <td colspan="11" class="empty">
+
                                 <div class="ic">
                                     <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
                                         <rect x="3" y="4" width="18" height="17" rx="2"/>
@@ -1077,13 +1162,16 @@
 
                                 @if ($hasFilter)
                                     <strong>Data tidak ditemukan</strong>
-                                    Tidak ada data pelatihan yang sesuai dengan pencarian atau filter yang dipilih.<br>
+                                    Tidak ada data pelatihan yang sesuai dengan pencarian atau filter yang dipilih.
+                                    <br>
                                     Coba ubah kata kunci pencarian atau pilih filter lainnya.
                                 @else
                                     <strong>Belum ada data pelatihan</strong>
-                                    Data pelatihan belum tersedia dalam sistem.<br>
+                                    Data pelatihan belum tersedia dalam sistem.
+                                    <br>
                                     Silakan lakukan Impor Excel terlebih dahulu.
                                 @endif
+
                             </td>
                         </tr>
                     @endforelse
@@ -1091,12 +1179,14 @@
             </table>
         </div>
 
+        {{-- PAGINATION --}}
         @if ($trainings->hasPages())
             <div class="pager">
                 <p>Menampilkan navigasi data pelatihan</p>
-                {{ $trainings->links() }}
+                {{ $trainings->appends(request()->query())->links() }}
             </div>
         @endif
+
     </section>
 
 </div>
@@ -1135,28 +1225,43 @@
         });
     })();
 
-    /* ---------- FILTER BERTINGKAT ----------
-       Ubah filter induk -> anak dikosongkan -> form dikirim ulang
-       agar opsi anak mengikuti pilihan induk. */
+    /* FILTER BERTINGKAT */
     (function () {
-        document.querySelectorAll('select[data-cascade]').forEach(function (select) {
+        var filterForm = document.getElementById('training-filter');
+
+        if (!filterForm) {
+            return;
+        }
+
+        filterForm.querySelectorAll('select[data-cascade]').forEach(function (select) {
             select.addEventListener('change', function () {
                 var form = select.form;
+
                 if (!form) return;
 
-                (select.getAttribute('data-resets') || '').split(',').forEach(function (name) {
-                    name = name.trim();
-                    if (!name) return;
+                (select.getAttribute('data-resets') || '')
+                    .split(',')
+                    .forEach(function (name) {
+                        name = name.trim();
 
-                    var target = form.elements[name];
-                    if (!target) return;
+                        if (!name) return;
 
-                    if (target.tagName === 'SELECT') target.selectedIndex = 0;
-                    else target.value = '';
-                });
+                        var target = form.elements[name];
 
-                if (form.requestSubmit) form.requestSubmit();
-                else form.submit();
+                        if (!target) return;
+
+                        if (target.tagName === 'SELECT') {
+                            target.selectedIndex = 0;
+                        } else {
+                            target.value = '';
+                        }
+                    });
+
+                if (form.requestSubmit) {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
             });
         });
     })();

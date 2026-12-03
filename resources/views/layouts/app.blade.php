@@ -1248,21 +1248,23 @@
         var progress = document.getElementById('scrollProgress');
 
         /* ---------- 1. Tanggal & jam di header ---------- */
-        var dateEl = document.getElementById('topDate');
-        var timeEl = document.getElementById('topTime');
+var dateEl = document.getElementById('topDate');
+var timeEl = document.getElementById('topTime');
 
-        function tickClock() {
-            if (!dateEl || !timeEl) return;
-            var n = new Date();
-            dateEl.textContent = n.toLocaleDateString('id-ID', {
-                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-            });
-            timeEl.textContent = n.toLocaleTimeString('id-ID', {
-                hour: '2-digit', minute: '2-digit'
-            }).replace('.', ':');
-        }
-        tickClock();
-        setInterval(tickClock, 20000);
+function tickClock() {
+    if (!dateEl || !timeEl) return;
+    var n = new Date();
+    dateEl.textContent = n.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+        timeZone: 'Asia/Makassar'
+    });
+    timeEl.textContent = n.toLocaleTimeString('id-ID', {
+        hour: '2-digit', minute: '2-digit',
+        timeZone: 'Asia/Makassar'
+    }).replace('.', ':') + ' WITA';
+}
+tickClock();
+setInterval(tickClock, 20000);
 
         /* ---------- 2. Posisi scroll tetap ---------- */
         var SK = 'arta:scroll';

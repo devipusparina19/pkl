@@ -26,6 +26,24 @@ class Province extends Model
      */
     public function districts(): HasMany
     {
-        return $this->hasMany(District::class, 'province_id');
+        return $this->hasMany(
+            District::class,
+            'province_id'
+        );
+    }
+
+    /**
+     * Seluruh pelatihan yang diselenggarakan di provinsi ini.
+     *
+     * Sumber: trainings.province_id
+     * Tujuan: provinces.id
+     */
+    public function trainings(): HasMany
+    {
+        return $this->hasMany(
+            Training::class,
+            'province_id',
+            'id'
+        );
     }
 }

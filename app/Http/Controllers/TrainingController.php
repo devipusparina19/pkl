@@ -7,6 +7,7 @@ use App\Models\TrainingYear;
 use App\Models\TrainingCategory;
 use App\Models\FundingSource;
 use App\Models\District;
+use App\Models\Province;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -16,14 +17,12 @@ class TrainingController extends Controller
 {
     /**
      * Nama file template Excel resmi ARTA.
-     * File fisiknya harus ada di: storage/app/templates/Template_Arta.xlsx
-     * (huruf besar/kecil harus sama persis di server Linux).
      */
     private const TEMPLATE_FILE = 'Template_Arta.xlsx';
 
     /**
      * Parameter filter daftar pelatihan yang dipertahankan
-     * saat kembali ke halaman daftar (setelah edit / hapus).
+     * saat kembali ke halaman daftar.
      */
     private const LIST_FILTERS = [
         'search',
@@ -35,8 +34,7 @@ class TrainingController extends Controller
     ];
 
     /**
-     * Urutan keterikatan filter daftar pelatihan.
-     * Filter di kiri mengikat filter di kanan; filter boleh dilewati.
+     * Urutan filter berantai.
      */
     private const FILTER_ORDER = [
         'year',
@@ -47,14 +45,16 @@ class TrainingController extends Controller
     ];
 
     /**
-     * Menampilkan daftar pelatihan, pencarian, dan filter berantai.
+     * Menampilkan daftar pelatihan.
      *
-     * Urutan keterikatan: Tahun > Nama Pelatihan > Provinsi > Kab/Kota > Sumber Dana.
-     * Opsi tiap dropdown hanya berisi nilai yang ada datanya sesuai filter di sebelah kirinya.
-     * Pilihan yang tidak valid lagi (mis. setelah provinsi diganti) dikosongkan otomatis.
+     * Provinsi pelatihan:
+     * trainings.province_id -> provinces.id
      *
-     * Provinsi dan Kab/Kota mengacu pada asal peserta (participants)
-     * pada pelatihan tersebut, sama dengan Dashboard Publik dan Laporan.
+     * Kabupaten/Kota peserta:
+     * training_histories -> participants.district
+     *
+     * Provinsi peserta tetap berada di participants.province
+     * dan tidak digunakan sebagai provinsi pelatihan.
      */
     public function index(Request $request)
     {
@@ -72,12 +72,14 @@ class TrainingController extends Controller
             ->orderByDesc('year')
             ->pluck('year');
 
-        // Opsi bertingkat + bersihkan pilihan yang tidak valid.
+        // Filter bertingkat.
         $filters = [
-            'year'           => ($year !== '' && ctype_digit((string) $year)) ? (int) $year : '',
-            'training_name'  => $trainingName,
-            'province'       => $province,
-            'district'       => $district,
+            'year' => ($year !== '' && ctype_digit((string) $year))
+                ? (int) $year
+                : '',
+            'training_name' => $trainingName,
+            'province' => $province,
+            'district' => $district,
             'funding_source' => $fundingSource,
         ];
 
@@ -105,14 +107,30 @@ class TrainingController extends Controller
 
         // Mengambil data pelatihan.
         $trainings = Training::query()
-            ->with('category')
+            ->with(['category', 'province'])
+            ->addSelect([
+                'training_province_name' => DB::table('provinces as pr')
+                    ->select('pr.name')
+                    ->whereColumn('pr.id', 'trainings.province_id')
+                    ->limit(1),
+            ])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('organizer', 'like', "%{$search}%")
-                        ->orWhere('batch_number', 'like', "%{$search}%")
-                        ->orWhere('funding_source', 'like', "%{$search}%")
-                        ->orWhere('district', 'like', "%{$search}%")
+                    $q->where('trainings.name', 'like', "%{$search}%")
+                        ->orWhere('trainings.organizer', 'like', "%{$search}%")
+                        ->orWhere('trainings.batch_number', 'like', "%{$search}%")
+                        ->orWhere('trainings.funding_source', 'like', "%{$search}%")
+
+                        // Pencarian provinsi pelatihan.
+                        ->orWhereExists(function ($sub) use ($search) {
+                            $sub->select(DB::raw(1))
+                                ->from('provinces as pr')
+                                ->whereColumn('pr.id', 'trainings.province_id')
+                                ->where('pr.name', 'like', "%{$search}%");
+                        })
+
+                        ->orWhere('trainings.district', 'like', "%{$search}%")
+
                         ->orWhereHas('category', function ($categoryQuery) use ($search) {
                             $categoryQuery->where(
                                 'name',
@@ -125,37 +143,36 @@ class TrainingController extends Controller
             ->when(
                 $year !== '' && ctype_digit((string) $year),
                 function ($query) use ($year) {
-                    $query->whereYear('start_date', (int) $year);
+                    $query->whereYear('trainings.start_date', (int) $year);
                 }
             )
             ->when($trainingName !== '', function ($query) use ($trainingName) {
-                $query->whereRaw('TRIM(name) = ?', [$trainingName]);
+                $query->whereRaw('TRIM(trainings.name) = ?', [$trainingName]);
             })
             ->when($fundingSource !== '', function ($query) use ($fundingSource) {
-                $query->whereRaw('TRIM(funding_source) = ?', [$fundingSource]);
+                $query->whereRaw('TRIM(trainings.funding_source) = ?', [$fundingSource]);
             })
-            ->when(
-                $province !== '' || $district !== '',
-                function ($query) use ($province, $district) {
-                    // Pelatihan yang punya peserta dari provinsi / kab/kota terpilih.
-                    $query->whereExists(function ($sub) use ($province, $district) {
-                        $sub->select(DB::raw(1))
-                            ->from('training_histories as th')
-                            ->join('participants as p', 'p.id', '=', 'th.participant_id')
-                            ->whereColumn('th.training_id', 'trainings.id')
-                            ->when(
-                                $province !== '',
-                                fn ($q) => $q->whereRaw('TRIM(p.province) = ?', [$province])
-                            )
-                            ->when(
-                                $district !== '',
-                                fn ($q) => $q->whereRaw('TRIM(p.district) = ?', [$district])
-                            );
-                    });
-                }
-            )
-            ->orderByDesc('start_date')
-            ->orderByDesc('id')
+            ->when($province !== '', function ($query) use ($province) {
+                // Filter berdasarkan provinsi pelatihan.
+                $query->whereExists(function ($sub) use ($province) {
+                    $sub->select(DB::raw(1))
+                        ->from('provinces as pr')
+                        ->whereColumn('pr.id', 'trainings.province_id')
+                        ->where('pr.name', $province);
+                });
+            })
+            ->when($district !== '', function ($query) use ($district) {
+                // Kabupaten/Kota berdasarkan data peserta.
+                $query->whereExists(function ($sub) use ($district) {
+                    $sub->select(DB::raw(1))
+                        ->from('training_histories as th')
+                        ->join('participants as p', 'p.id', '=', 'th.participant_id')
+                        ->whereColumn('th.training_id', 'trainings.id')
+                        ->whereRaw('TRIM(p.district) = ?', [$district]);
+                });
+            })
+            ->orderByDesc('trainings.start_date')
+            ->orderByDesc('trainings.id')
             ->paginate(10)
             ->withQueryString();
 
@@ -176,20 +193,17 @@ class TrainingController extends Controller
     }
 
     /**
-     * Daftar nilai unik untuk satu filter, dibatasi oleh filter di sebelah kirinya
-     * (urutan: tahun > nama pelatihan > provinsi > kab/kota > sumber dana).
+     * Mengambil nilai unik untuk filter.
      *
-     * - Nama pelatihan & sumber dana diambil dari tabel trainings.
-     * - Provinsi & kab/kota diambil dari asal peserta pada pelatihan tersebut.
-     * - Sumber dana ikut menyempit bila provinsi / kab/kota dipilih, sehingga
-     *   kab/kota yang hanya memakai APBD dan APBN hanya menampilkan dua itu.
+     * Provinsi = provinsi pelatihan dari trainings.province_id.
+     * Kabupaten/Kota = kabupaten/kota peserta dari participants.district.
      */
     private function filterValues(string $field, array $filters)
     {
         $columns = [
-            'training_name'  => 'trainings.name',
-            'province'       => 'p.province',
-            'district'       => 'p.district',
+            'training_name' => 'trainings.name',
+            'province' => 'pr.name',
+            'district' => 'p.district',
             'funding_source' => 'trainings.funding_source',
         ];
 
@@ -208,32 +222,69 @@ class TrainingController extends Controller
             }
         }
 
-        $needParticipants = in_array($field, ['province', 'district'], true)
-            || isset($scope['province'])
+        // Join provinsi jika sedang mengambil opsi provinsi
+        // atau jika filter sebelumnya menggunakan provinsi.
+        $needProvince = $field === 'province'
+            || isset($scope['province']);
+
+        // Join peserta hanya jika sedang mengambil opsi kabupaten/kota
+        // atau jika filter sebelumnya menggunakan kabupaten/kota.
+        $needParticipants = $field === 'district'
             || isset($scope['district']);
 
         $query = DB::table('trainings');
 
+        if ($needProvince) {
+            $query->join(
+                'provinces as pr',
+                'pr.id',
+                '=',
+                'trainings.province_id'
+            );
+        }
+
         if ($needParticipants) {
             $query
-                ->join('training_histories as th', 'th.training_id', '=', 'trainings.id')
-                ->join('participants as p', 'p.id', '=', 'th.participant_id');
+                ->join(
+                    'training_histories as th',
+                    'th.training_id',
+                    '=',
+                    'trainings.id'
+                )
+                ->join(
+                    'participants as p',
+                    'p.id',
+                    '=',
+                    'th.participant_id'
+                );
         }
 
         if (isset($scope['year'])) {
-            $query->whereYear('trainings.start_date', (int) $scope['year']);
+            $query->whereYear(
+                'trainings.start_date',
+                (int) $scope['year']
+            );
         }
 
         if (isset($scope['training_name'])) {
-            $query->whereRaw('TRIM(trainings.name) = ?', [$scope['training_name']]);
+            $query->whereRaw(
+                'TRIM(trainings.name) = ?',
+                [$scope['training_name']]
+            );
         }
 
         if (isset($scope['province'])) {
-            $query->whereRaw('TRIM(p.province) = ?', [$scope['province']]);
+            $query->where(
+                'pr.name',
+                $scope['province']
+            );
         }
 
         if (isset($scope['district'])) {
-            $query->whereRaw('TRIM(p.district) = ?', [$scope['district']]);
+            $query->whereRaw(
+                'TRIM(p.district) = ?',
+                [$scope['district']]
+            );
         }
 
         $column = $columns[$field];
@@ -249,7 +300,7 @@ class TrainingController extends Controller
     }
 
     /**
-     * Parameter filter daftar yang sedang aktif (untuk redirect).
+     * Parameter filter daftar yang sedang aktif.
      */
     private function listQuery(Request $request): array
     {
@@ -264,15 +315,12 @@ class TrainingController extends Controller
      */
     public function show(Request $request, Training $training)
     {
-        // Memuat kategori pelatihan.
-        $training->load('category');
+        // Memuat kategori dan provinsi pelatihan.
+        $training->load(['category', 'province']);
 
         $search = trim((string) $request->input('search', ''));
 
-        // Mengambil daftar peserta berdasarkan training_histories.
-        // Relasi:
-        // training_histories.training_id -> trainings.id
-        // training_histories.participant_id -> participants.id
+        // Data peserta tetap mengambil provinsi dari participants.province.
         $participantQuery = DB::table('training_histories as th')
             ->join('participants as p', 'p.id', '=', 'th.participant_id')
             ->where('th.training_id', $training->id)
@@ -311,12 +359,12 @@ class TrainingController extends Controller
                 });
             });
 
-        // Jumlah seluruh peserta pada pelatihan ini.
+        // Jumlah seluruh peserta.
         $totalParticipants = DB::table('training_histories')
             ->where('training_id', $training->id)
             ->count();
 
-        // Daftar peserta dengan pagination.
+        // Pagination peserta.
         $participants = $participantQuery
             ->orderBy('p.name')
             ->paginate(15)
@@ -350,10 +398,17 @@ class TrainingController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Pilihan provinsi untuk provinsi pelatihan.
+        $provinces = Province::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
         return view('trainings.create', compact(
             'categories',
             'fundingSources',
-            'districts'
+            'districts',
+            'provinces'
         ));
     }
 
@@ -372,6 +427,11 @@ class TrainingController extends Controller
                 'required',
                 'integer',
                 'exists:training_categories,id',
+            ],
+            'province_id' => [
+                'nullable',
+                'integer',
+                'exists:provinces,id',
             ],
             'batch_number' => [
                 'nullable',
@@ -415,6 +475,7 @@ class TrainingController extends Controller
             'name.required' => 'Nama pelatihan wajib diisi.',
             'training_category_id.required' => 'Kategori pelatihan wajib dipilih.',
             'training_category_id.exists' => 'Kategori pelatihan tidak ditemukan.',
+            'province_id.exists' => 'Provinsi pelatihan tidak ditemukan.',
             'start_date.required' => 'Tanggal mulai wajib diisi.',
             'end_date.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
             'jpl.integer' => 'JPL harus berupa angka.',
@@ -439,7 +500,6 @@ class TrainingController extends Controller
      */
     public function edit(Training $training)
     {
-        // Kategori aktif dan kategori yang sedang digunakan.
         $categories = TrainingCategory::query()
             ->where(function ($query) use ($training) {
                 $query->where('is_active', true);
@@ -464,11 +524,25 @@ class TrainingController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Tetap sertakan provinsi yang sedang digunakan
+        // meskipun statusnya sudah tidak aktif.
+        $provinces = Province::query()
+            ->where(function ($query) use ($training) {
+                $query->where('is_active', true);
+
+                if ($training->province_id) {
+                    $query->orWhere('id', $training->province_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
+
         return view('trainings.edit', compact(
             'training',
             'categories',
             'fundingSources',
-            'districts'
+            'districts',
+            'provinces'
         ));
     }
 
@@ -487,6 +561,11 @@ class TrainingController extends Controller
                 'required',
                 'integer',
                 'exists:training_categories,id',
+            ],
+            'province_id' => [
+                'nullable',
+                'integer',
+                'exists:provinces,id',
             ],
             'batch_number' => [
                 'nullable',
@@ -526,8 +605,6 @@ class TrainingController extends Controller
                 'nullable',
                 'string',
             ],
-
-            // [BARU] Penyesuaian durasi manual.
             'duration_manual' => [
                 'nullable',
                 'integer',
@@ -543,6 +620,7 @@ class TrainingController extends Controller
             'name.required' => 'Nama pelatihan wajib diisi.',
             'training_category_id.required' => 'Kategori pelatihan wajib dipilih.',
             'training_category_id.exists' => 'Kategori pelatihan tidak ditemukan.',
+            'province_id.exists' => 'Provinsi pelatihan tidak ditemukan.',
             'start_date.required' => 'Tanggal mulai wajib diisi.',
             'end_date.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
             'jpl.integer' => 'JPL harus berupa angka.',
@@ -552,9 +630,10 @@ class TrainingController extends Controller
             'duration_manual.max' => 'Durasi tidak boleh lebih dari 365 hari.',
         ]);
 
-        // [DIUBAH] Durasi dari Excel hanya dihitung ulang jika tanggal
-        // berubah atau nilainya belum ada. Jika tidak, nilai Excel dibiarkan.
+        // Menghitung ulang durasi jika tanggal berubah
+        // atau durasi sebelumnya belum tersedia.
         $newStart = Carbon::parse($validated['start_date']);
+
         $newEnd = !empty($validated['end_date'])
             ? Carbon::parse($validated['end_date'])
             : null;
@@ -563,49 +642,65 @@ class TrainingController extends Controller
             || !$training->start_date->isSameDay($newStart);
 
         $endChanged = ($training->end_date === null) !== ($newEnd === null)
-            || ($newEnd !== null && !$training->end_date->isSameDay($newEnd));
+            || (
+                $newEnd !== null
+                && !$training->end_date->isSameDay($newEnd)
+            );
 
-        if ($startChanged || $endChanged || $training->duration_days === null) {
+        if (
+            $startChanged
+            || $endChanged
+            || $training->duration_days === null
+        ) {
             $validated['duration_days'] = $this->calculateDuration(
                 $validated['start_date'],
                 $validated['end_date'] ?? null
             );
         }
 
-        // Nilai dasar (Excel / hitungan otomatis) sebagai pembanding.
-        $baseDuration = $validated['duration_days'] ?? $training->duration_days;
+        // Durasi dasar sebagai pembanding.
+        $baseDuration = $validated['duration_days']
+            ?? $training->duration_days;
 
-        // [BARU] Proses durasi manual.
+        // Proses penyesuaian durasi manual.
         $manual = $request->filled('duration_manual')
             ? (int) $request->input('duration_manual')
             : null;
 
         $note = $request->input('duration_note');
 
-        unset($validated['duration_manual'], $validated['duration_note']);
+        unset(
+            $validated['duration_manual'],
+            $validated['duration_note']
+        );
 
-        // Jika sama dengan durasi dasar, anggap tidak ada penyesuaian.
-        if ($manual !== null && $manual === (int) $baseDuration) {
+        // Jika sama dengan durasi dasar, tidak dianggap penyesuaian.
+        if (
+            $manual !== null
+            && $manual === (int) $baseDuration
+        ) {
             $manual = null;
         }
 
         if ($manual !== null) {
             $validated['duration_manual'] = $manual;
-            $validated['duration_note'] = filled($note) ? $note : null;
+            $validated['duration_note'] = filled($note)
+                ? $note
+                : null;
 
-            // Catat waktu & admin hanya jika nilainya benar-benar berubah.
             if ($manual !== $training->duration_manual) {
                 $validated['duration_adjusted_at'] = now();
                 $validated['duration_adjusted_by'] = auth()->id();
             }
         } else {
-            // Kembali ke durasi dasar (Excel).
+            // Kembali ke durasi dasar.
             $validated['duration_manual'] = null;
             $validated['duration_note'] = null;
             $validated['duration_adjusted_at'] = null;
             $validated['duration_adjusted_by'] = null;
         }
 
+        // province_id ikut tersimpan sebagai provinsi pelatihan.
         $training->update($validated);
 
         return redirect()
@@ -629,12 +724,10 @@ class TrainingController extends Controller
     }
 
     /**
-     * Menghapus pelatihan beserta SELURUH riwayat peserta pada pelatihan tersebut.
+     * Menghapus pelatihan beserta seluruh riwayat peserta
+     * yang terhubung dengan pelatihan tersebut.
      *
-     * - Hanya baris training_histories milik pelatihan ini yang dihapus.
-     * - Data peserta (participants) dan akun pengguna TIDAK disentuh.
-     * - Riwayat peserta pada pelatihan lain tetap aman.
-     * - Semua dalam satu transaksi: gagal satu, batal semua.
+     * Data peserta tidak ikut dihapus.
      */
     public function destroy(Request $request, Training $training)
     {
@@ -642,12 +735,12 @@ class TrainingController extends Controller
         $deletedHistories = 0;
 
         try {
-            DB::transaction(function () use ($training, &$deletedHistories) {
-                // Hapus dulu riwayat peserta pada pelatihan ini
-                // agar tidak terhalang foreign key & tidak ada data yatim.
+            DB::transaction(function () use (
+                $training,
+                &$deletedHistories
+            ) {
                 $deletedHistories = $training->histories()->delete();
 
-                // Setelah itu hapus pelatihannya.
                 $training->delete();
             });
         } catch (Throwable $e) {
@@ -671,12 +764,13 @@ class TrainingController extends Controller
     }
 
     /**
-     * Mengunduh template Excel resmi ARTA (Template_Arta.xlsx).
-     * Route: training.download-template
+     * Mengunduh template Excel resmi ARTA.
      */
     public function downloadTemplate()
     {
-        $path = storage_path('app/templates/' . self::TEMPLATE_FILE);
+        $path = storage_path(
+            'app/templates/' . self::TEMPLATE_FILE
+        );
 
         if (!is_file($path)) {
             abort(
@@ -690,7 +784,8 @@ class TrainingController extends Controller
             $path,
             self::TEMPLATE_FILE,
             [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Type' =>
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ]
         );
     }

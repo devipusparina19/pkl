@@ -439,6 +439,13 @@ class ParticipantController extends Controller
                 'max:255',
             ],
 
+            // Provinsi peserta berasal dari kolom PROVINSI pada Excel impor.
+            'province' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
             /*
              * Wilayah harus berasal dari master data District.
              */
@@ -493,6 +500,7 @@ class ParticipantController extends Controller
             'email',
             'phone',
             'institution',
+            'province',
             'district',
             'profession',
         ];

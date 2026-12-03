@@ -502,6 +502,25 @@
                     @enderror
                 </div>
 
+                {{-- Provinsi Peserta (OPSIONAL) --}}
+                <div class="fm-field">
+                    <label for="province">Provinsi Peserta <span class="fm-opt">Mengikuti data impor</span></label>
+                    <input
+                        class="fm-control" id="province" name="province" type="text"
+                        value="{{ old('province', $participant->province) }}"
+                        maxlength="255" placeholder="Contoh: Kalimantan Selatan"
+                        autocomplete="address-level1"
+                        @error('province') aria-invalid="true" @enderror
+                    >
+                    <small class="fm-hint">
+                        Isi sesuai provinsi yang tercatat pada data impor peserta.
+                        Nilai ini digunakan sebagai dasar filter provinsi.
+                    </small>
+                    @error('province')
+                        <small class="fm-error">{{ $message }}</small>
+                    @enderror
+                </div>
+
                 {{-- Kabupaten/Kota (WAJIB) --}}
                 <div class="fm-field">
                     <label for="district">Kabupaten/Kota/Mitra/Mandiri <span class="fm-req" aria-hidden="true">*</span></label>
@@ -691,6 +710,7 @@
             nik: 'NIK',
             gender: 'Jenis kelamin',
             institution: 'Instansi/Unit kerja',
+            province: 'Provinsi peserta',
             district: 'Kabupaten/Kota/Mitra/Mandiri',
             email: 'Alamat email'
         };
