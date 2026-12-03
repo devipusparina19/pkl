@@ -55,7 +55,7 @@
     /* INFORMASI LAPORAN */
     .info { margin-bottom: 6px; font-size: 10px; }
     .info td { border: none; padding: 1.5px 3px; vertical-align: top; }
-    .info-label { width: 110px; white-space: nowrap; }
+    .info-label { width: 140px; white-space: nowrap; }
     .info-separator { width: 8px; }
 
     /* JUDUL BAGIAN */
@@ -254,26 +254,9 @@
     }
     $pies = array_slice($pies, 0, 2);
 
-    /* Info laporan: sama dengan blok informasi di Excel.
-       Urutan filter sama dengan halaman laporan:
-       Tahun, Kategori, Provinsi, Kabupaten/Kota, Instansi, Keikutsertaan, Pencarian. */
-    $info = [['Sumber Data', $sistem]];
-
-    if (!empty($meta['type_label'])) {
-        $info[] = ['Jenis Ekspor', $meta['type_label']];
-    }
-
-    $info[] = ['Tahun Pelatihan', (string) ($meta['year'] ?? $year)];
-    $info[] = ['Tanggal dan Waktu Ekspor', $generatedAt];
-    $info[] = ['Kategori Pelatihan', ($meta['category'] ?? '') !== '' ? $meta['category'] : 'Semua kategori'];
-    $info[] = ['Provinsi', ($meta['province'] ?? '') !== '' ? $meta['province'] : 'Semua provinsi'];
-    $info[] = ['Kabupaten/Kota', ($meta['district'] ?? '') !== '' ? $meta['district'] : 'Semua kabupaten/kota'];
-    $info[] = ['Instansi', ($meta['institution'] ?? '') !== '' ? $meta['institution'] : 'Semua instansi'];
-    $info[] = ['Keikutsertaan', $meta['minimum_label'] ?? 'Semua keikutsertaan'];
-
-    if (($meta['search'] ?? '') !== '') {
-        $info[] = ['Kata Kunci Pencarian', $meta['search']];
-    }
+    /* Info laporan: satu sumber dengan Excel (ReportExportSupport::infoItems),
+       memuat seluruh filter data pelatihan dan data peserta seperti halaman laporan. */
+    $info = \App\Exports\ReportExportSupport::infoItems($meta, $generatedAt, $sistem);
 
     /* Lebar minimum (persen) kolom tabel kecil agar judul dan angka tidak saling tabrak */
     $minWidthByLabel = [

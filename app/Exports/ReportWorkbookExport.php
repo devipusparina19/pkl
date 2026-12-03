@@ -36,8 +36,9 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * Kop surat dan logo sama dengan hasil ekspor PDF.
  *
  * Payload (disiapkan ReportController::workbookPayload):
- *  meta     : year, minimum, minimum_label?, category, province, district,
- *             institution, search, type?, type_label?, title?
+ *  meta     : year, minimum, minimum_label?, category, training_province,
+ *             training_district, training_form, training_institution,
+ *             province, district, institution, search, type?, type_label?, title?
  *  kpis     : [[label, value], ...]
  *  tables   : tabel Bagian I
  *  insights : [kalimat analisis, ...]
@@ -434,35 +435,17 @@ class ReportWorkbookExport extends DefaultValueBinder implements
         $this->cursor += 2;
     }
 
+    /**
+     * Identitas laporan. Daftar barisnya (termasuk seluruh filter data
+     * pelatihan dan data peserta) berasal dari ReportExportSupport::infoItems()
+     * sehingga sama persis dengan PDF dan dengan filter di halaman laporan.
+     */
     private function info(): void
     {
         $m = $this->report['meta'] ?? [];
         $exported = $m['exported_at'] ?? Carbon::now('Asia/Makassar')->format('d/m/Y H:i') . ' WITA';
 
-        // "Semua keikutsertaan" / "N kali keikutsertaan" disiapkan controller.
-        $participation = $m['minimum_label'] ?? (($m['minimum'] ?? 1) . ' kali');
-
-        $items = [
-            ['Sumber Data', self::SYSTEM],
-        ];
-
-        if (!empty($m['type_label'])) {
-            $items[] = ['Jenis Ekspor', $m['type_label']];
-        }
-
-        // Urutan filter sama dengan halaman laporan:
-        // Tahun, Kategori, Provinsi, Kabupaten/Kota, Instansi, Keikutsertaan, Pencarian.
-        $items[] = ['Tahun Pelatihan', (string) ($m['year'] ?? '-')];
-        $items[] = ['Tanggal dan Waktu Ekspor', $exported];
-        $items[] = ['Kategori Pelatihan', ($m['category'] ?? '') !== '' ? $m['category'] : 'Semua kategori'];
-        $items[] = ['Provinsi', ($m['province'] ?? '') !== '' ? $m['province'] : 'Semua provinsi'];
-        $items[] = ['Kabupaten/Kota', ($m['district'] ?? '') !== '' ? $m['district'] : 'Semua kabupaten/kota'];
-        $items[] = ['Instansi', ($m['institution'] ?? '') !== '' ? $m['institution'] : 'Semua instansi'];
-        $items[] = ['Keikutsertaan', $participation];
-
-        if (($m['search'] ?? '') !== '') {
-            $items[] = ['Kata Kunci Pencarian', $m['search']];
-        }
+        $items = ReportExportSupport::infoItems($m, $exported, self::SYSTEM);
 
         $first = $this->cursor;
 

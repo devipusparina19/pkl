@@ -25,7 +25,7 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
     /**
      * Kolom L Excel = indeks 11.
-     * Digunakan sebagai fallback jika header provinsi tidak dikenali.
+     * Digunakan sebagai fallback jika header provinsi peserta tidak ditemukan.
      */
     private const PROVINCE_EXCEL_COLUMN_INDEX = 11;
 
@@ -36,14 +36,6 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         'institution' => 'Instansi',
         'district' => 'Kabupaten/Kota',
         'email' => 'Email',
-    ];
-
-    private const OPTIONAL_FIELDS = [
-        'nip' => 'NIP',
-        'rank' => 'Pangkat',
-        'profession' => 'Profesi',
-        'phone' => 'Nomor Telepon',
-        'province' => 'Provinsi Peserta',
     ];
 
     private const FIELD_ALIASES = [
@@ -105,6 +97,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             'nomor hp',
         ],
 
+        /*
+         * Instansi peserta.
+         * Berbeda dari instansi pelatihan pada metadata Excel baris 4.
+         */
         'institution' => [
             'instansi unit kerja',
             'nama instansi',
@@ -112,6 +108,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             'unit kerja',
         ],
 
+        /*
+         * Kabupaten/kota asal peserta.
+         * Berbeda dari lokasi pelatihan pada metadata Excel baris 7.
+         */
         'district' => [
             'kabupaten kota',
             'kab kota',
@@ -123,10 +123,8 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         ],
 
         /*
-         * PROVINSI PESERTA
-         *
-         * Header yang dikenali akan diprioritaskan.
-         * Jika tidak ditemukan, sistem membaca kolom L.
+         * Provinsi asal peserta.
+         * Jika header tidak ditemukan, sistem membaca kolom L.
          */
         'province' => [
             'provinsi peserta',
@@ -161,6 +159,7 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     public int $previewUpdate = 0;
 
     private ?DistrictResolver $resolver = null;
+
     private bool $sheetHandled = false;
 
     private static array $columnCache = [];
@@ -178,6 +177,13 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         public ?int $trainingCategoryId = null,
         public ?int $jpl = null,
         public bool $dryRun = false,
+
+        /*
+         * Metadata tambahan dari bagian atas Excel.
+         */
+        public string $trainingForm = '',
+        public string $institution = '',
+        public string $trainingDistrict = '',
     ) {
     }
 
@@ -193,49 +199,73 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
         $this->sheetHandled = true;
 
-        if (!$this->hasColumn('participants', 'district')) {
-            $this->fatalError(
-                0,
-                'Struktur database',
-                'Kolom "district" belum ada pada tabel participants. Jalankan migration terlebih dahulu.'
-            );
+        /*
+         * Validasi struktur tabel peserta.
+         */
+        $participantRequiredColumns = [
+            'nik',
+            'district',
+            'province',
+        ];
 
-            return;
+        foreach ($participantRequiredColumns as $column) {
+            if (!$this->hasColumn('participants', $column)) {
+                $this->fatalError(
+                    0,
+                    'Struktur database',
+                    "Kolom \"{$column}\" belum tersedia pada tabel participants. Tambahkan kolom tersebut melalui migration terlebih dahulu."
+                );
+
+                return;
+            }
         }
 
-        if (!$this->hasColumn('participants', 'province')) {
-            $this->fatalError(
-                0,
-                'Struktur database',
-                'Kolom "province" belum ada pada tabel participants. Tambahkan kolom province pada tabel participants terlebih dahulu.'
-            );
-
-            return;
-        }
-
-        if (!$this->hasColumn('participants', 'nik')) {
-            $this->fatalError(
-                0,
-                'Struktur database',
-                'Kolom "nik" belum ada pada tabel participants. Tambahkan kolom NIK melalui migration terlebih dahulu.'
-            );
-
-            return;
-        }
-
+        /*
+         * Validasi struktur tabel pelatihan.
+         */
         if (!$this->hasColumn('trainings', 'province_id')) {
             $this->fatalError(
                 0,
                 'Struktur database',
-                'Kolom "province_id" belum ada pada tabel trainings.'
+                'Kolom "province_id" belum tersedia pada tabel trainings.'
             );
 
             return;
         }
 
         /*
+         * Metadata yang memiliki nilai wajib tersedia di database.
+         * Pemeriksaan ini mencegah metadata hilang karena helper
+         * setTrainingColumn() melewati kolom yang tidak ditemukan.
+         */
+        $trainingMetadataColumns = [
+            'training_form' => $this->trainingForm,
+            'institution' => $this->institution,
+            'organizer' => $this->organizer,
+            'district' => $this->trainingDistrict,
+            'start_date' => $this->startDate,
+            'end_date' => $this->endDate,
+        ];
+
+        foreach ($trainingMetadataColumns as $column => $value) {
+            if (
+                trim((string) $value) !== '' &&
+                !$this->hasColumn('trainings', $column)
+            ) {
+                $this->fatalError(
+                    0,
+                    'Struktur database',
+                    "Kolom \"{$column}\" belum tersedia pada tabel trainings. Tambahkan kolom tersebut melalui migration agar metadata pelatihan dapat disimpan."
+                );
+
+                return;
+            }
+        }
+
+        /*
          * Validasi provinsi pelatihan.
-         * Ini berbeda dari provinsi asal peserta pada kolom L.
+         * Provinsi ini berasal dari metadata pelatihan,
+         * bukan dari provinsi asal peserta.
          */
         if ($this->provinceId !== null) {
             $provinceExists = Province::query()
@@ -256,6 +286,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
         $list = $rows->values();
 
+        /*
+         * Header peserta dicari otomatis.
+         * Baris metadata pelatihan tidak akan diproses sebagai peserta.
+         */
         $headerIndex = $this->locateHeaderIndex($list);
 
         if ($headerIndex === null) {
@@ -271,52 +305,83 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         }
 
         $excelHeaderRow = $headerIndex + 1;
-        $headers = $this->normalizeHeaders($list[$headerIndex]);
 
+        $headers = $this->normalizeHeaders(
+            $list[$headerIndex]
+        );
+
+        /*
+         * Periksa kolom wajib.
+         */
         $missingColumns = [];
 
         foreach (self::REQUIRED_FIELDS as $field => $label) {
-            if ($this->findColumn($headers, self::FIELD_ALIASES[$field]) === null) {
+            if (
+                $this->findColumn(
+                    $headers,
+                    self::FIELD_ALIASES[$field]
+                ) === null
+            ) {
                 $missingColumns[] = $label;
             }
         }
 
-        if ($missingColumns) {
+        if (!empty($missingColumns)) {
+            $message = 'Kolom wajib tidak ditemukan pada baris header (baris ' .
+                $excelHeaderRow . '): ' .
+                implode(', ', $missingColumns) . '. ';
+
+            if (in_array('NIK', $missingColumns, true)) {
+                $message .= 'Kolom NIP tidak dapat menggantikan kolom NIK. ';
+            }
+
+            $message .= 'Periksa kembali template Excel.';
+
             $this->fatalError(
                 $excelHeaderRow,
                 implode(', ', $missingColumns),
-                'Kolom wajib tidak ditemukan pada baris header (baris ' .
-                $excelHeaderRow . '): ' .
-                implode(', ', $missingColumns) . '. ' .
-                (
-                    in_array('NIK', $missingColumns, true)
-                        ? 'Kolom NIP tidak dapat menggantikan kolom NIK. '
-                        : ''
-                ) .
-                'Periksa kembali template Excel.'
+                $message
             );
 
             return;
         }
 
+        /*
+         * Siapkan resolver kabupaten/kota peserta.
+         */
         $this->resolver = new DistrictResolver(
-            District::query()->where('is_active', true)->get()
+            District::query()
+                ->where('is_active', true)
+                ->get()
         );
 
+        /*
+         * Validasi seluruh baris peserta.
+         */
         $entries = $this->validateRows(
             $list,
             $headerIndex,
             $headers
         );
 
+        /*
+         * Mode preview tidak menyimpan data ke database.
+         */
         if ($this->dryRun) {
             return;
         }
 
+        /*
+         * Tidak membuat data pelatihan jika tidak ada
+         * peserta valid yang bisa diimpor.
+         */
         if (count($entries) === 0) {
             return;
         }
 
+        /*
+         * Buat atau temukan data pelatihan.
+         */
         try {
             $training = $this->findOrCreateTraining();
         } catch (Throwable $e) {
@@ -334,11 +399,18 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             return;
         }
 
-        $this->saveEntries($entries, $training, $headers);
+        /*
+         * Simpan peserta dan riwayat pelatihan.
+         */
+        $this->saveEntries(
+            $entries,
+            $training,
+            $headers
+        );
     }
 
     /* =====================================================
-       TAHAP 1: VALIDASI BARIS
+       TAHAP 1: VALIDASI BARIS PESERTA
     ===================================================== */
 
     private function validateRows(
@@ -347,17 +419,31 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         array $headers
     ): array {
         $valid = [];
+
+        /*
+         * Menyimpan NIK yang sudah ditemukan dalam file.
+         * NIK tetap dicatat walaupun baris memiliki kesalahan
+         * pada kolom lain.
+         */
         $seenNik = [];
 
-        for ($i = $headerIndex + 1; $i < $list->count(); $i++) {
+        for (
+            $i = $headerIndex + 1;
+            $i < $list->count();
+            $i++
+        ) {
             $row = $list[$i];
+
             $excelRow = $i + 1;
 
             if (!$row instanceof Collection) {
                 continue;
             }
 
-            $data = $this->mapRow($row, $headers);
+            $data = $this->mapRow(
+                $row,
+                $headers
+            );
 
             if ($this->isEmptyRow($data)) {
                 continue;
@@ -365,12 +451,18 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
             $this->processedParticipants++;
 
-            $name = (string) ($data['name'] ?? '');
-            $nik = (string) ($data['nik'] ?? '');
-            $nip = (string) ($data['nip'] ?? '');
-            $email = (string) ($data['email'] ?? '');
-            $rawDistrict = (string) ($data['district'] ?? '');
-            $rawProvince = (string) ($data['province'] ?? '');
+            $name = trim((string) ($data['name'] ?? ''));
+            $nik = trim((string) ($data['nik'] ?? ''));
+            $nip = trim((string) ($data['nip'] ?? ''));
+            $email = trim((string) ($data['email'] ?? ''));
+
+            $rawDistrict = trim(
+                (string) ($data['district'] ?? '')
+            );
+
+            $rawProvince = trim(
+                (string) ($data['province'] ?? '')
+            );
 
             $rowErrors = [];
 
@@ -388,11 +480,11 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
             /*
              * Validasi kolom wajib.
-             * Provinsi peserta bersifat opsional agar format lama
-             * tetap bisa diproses.
              */
             foreach (self::REQUIRED_FIELDS as $field => $label) {
-                if (trim((string) ($data[$field] ?? '')) !== '') {
+                if (
+                    trim((string) ($data[$field] ?? '')) !== ''
+                ) {
                     continue;
                 }
 
@@ -409,7 +501,11 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                 );
             }
 
-            /* Validasi NIK */
+            /*
+             * Validasi NIK.
+             */
+            $nikValid = false;
+
             if ($nik !== '') {
                 if (preg_match('/e\s*\+/i', $nik)) {
                     $fail(
@@ -430,19 +526,33 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                         'NIK harus ' . self::NIK_LENGTH .
                         ' digit (terbaca ' . strlen($nik) . ' digit).'
                     );
-                } elseif (isset($seenNik[$nik])) {
-                    $fail(
-                        $this->getColumnLabel($headers, 'nik'),
-                        $nik,
-                        'NIK ini sudah muncul pada baris ' .
-                        $seenNik[$nik] .
-                        ' di file yang sama.'
-                    );
+                } else {
+                    $nikValid = true;
+
+                    /*
+                     * Periksa NIK ganda di dalam file.
+                     */
+                    if (isset($seenNik[$nik])) {
+                        $fail(
+                            $this->getColumnLabel($headers, 'nik'),
+                            $nik,
+                            'NIK ini sudah muncul pada baris ' .
+                            $seenNik[$nik] .
+                            ' di file yang sama.'
+                        );
+                    } else {
+                        $seenNik[$nik] = $excelRow;
+                    }
                 }
             }
 
-            /* Validasi email */
-            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            /*
+             * Validasi email.
+             */
+            if (
+                $email !== '' &&
+                !filter_var($email, FILTER_VALIDATE_EMAIL)
+            ) {
                 $fail(
                     $this->getColumnLabel($headers, 'email'),
                     $email,
@@ -452,12 +562,14 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
             /*
              * Resolusi kabupaten/kota peserta.
-             * Tetap menggunakan DistrictResolver seperti sebelumnya.
              */
             $district = null;
 
             if ($rawDistrict !== '') {
-                $resolved = $this->resolver->resolve($rawDistrict);
+                $resolved = $this->resolver->resolve(
+                    $rawDistrict
+                );
+
                 $district = $resolved['district'];
 
                 if ($district === null) {
@@ -466,9 +578,14 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                         'district'
                     );
 
-                    $cleanRaw = DistrictResolver::clean($rawDistrict);
+                    $cleanRaw = DistrictResolver::clean(
+                        $rawDistrict
+                    );
 
-                    if ($resolved['reason'] === DistrictResolver::REASON_EMPTY) {
+                    if (
+                        $resolved['reason'] ===
+                        DistrictResolver::REASON_EMPTY
+                    ) {
                         $this->emptyDistrictRows++;
 
                         $fail(
@@ -476,7 +593,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                             '',
                             'Kabupaten/Kota pada baris ini masih kosong.'
                         );
-                    } elseif ($resolved['reason'] === DistrictResolver::REASON_AMBIGUOUS) {
+                    } elseif (
+                        $resolved['reason'] ===
+                        DistrictResolver::REASON_AMBIGUOUS
+                    ) {
                         $this->unrecognizedDistricts[$cleanRaw] =
                             ($this->unrecognizedDistricts[$cleanRaw] ?? 0) + 1;
 
@@ -499,35 +619,39 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             }
 
             /*
-             * Provinsi peserta tidak dicocokkan dengan provinsi pelatihan.
-             * Nilai kolom L disimpan sebagai teks peserta.
+             * Provinsi peserta berasal dari kolom L
+             * atau kolom dengan header provinsi peserta.
+             *
+             * Tidak menggunakan provinceName atau provinceId
+             * milik metadata pelatihan.
              */
             $participantProvince = $rawProvince !== ''
-                ? trim($rawProvince)
+                ? $rawProvince
                 : null;
 
-            /* Pemeriksaan identitas peserta */
+            /*
+             * Pemeriksaan identitas peserta.
+             */
             $existing = null;
 
-            $nikIsUsable = $nik !== '' && !array_filter(
-                $rowErrors,
-                fn (array $e): bool => str_starts_with(
-                    $e['column'],
-                    $this->getColumnLabel($headers, 'nik')
-                )
-            );
-
-            if ($nikIsUsable) {
-                $identityCheck = $this->checkIdentity($nik, $nip);
+            if ($nikValid) {
+                $identityCheck = $this->checkIdentity(
+                    $nik,
+                    $nip
+                );
 
                 if ($identityCheck['error'] !== null) {
+                    $identityColumn = $identityCheck['column'];
+
                     $fail(
-                        $identityCheck['column'] === 'NIP'
+                        $identityColumn === 'NIP'
                             ? $this->getColumnLabel($headers, 'nip')
                             : $this->getColumnLabel($headers, 'nik'),
-                        $identityCheck['column'] === 'NIP'
+
+                        $identityColumn === 'NIP'
                             ? $nip
                             : $nik,
+
                         $identityCheck['error']
                     );
                 } else {
@@ -535,8 +659,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                 }
             }
 
-            /* Jika ada kesalahan, masukkan ke preview sebagai error */
-            if ($rowErrors) {
+            /*
+             * Jika terdapat kesalahan, peserta tidak disimpan.
+             */
+            if (!empty($rowErrors)) {
                 $this->failedParticipants++;
 
                 foreach ($rowErrors as $error) {
@@ -576,8 +702,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                         'message' => implode(
                             ' ',
                             array_map(
-                                fn (array $e): string =>
-                                    '[' . $e['column'] . '] ' . $e['message'],
+                                fn (array $error): string =>
+                                    '[' . $error['column'] . '] ' .
+                                    $error['message'],
                                 $rowErrors
                             )
                         ),
@@ -587,8 +714,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                 continue;
             }
 
-            $seenNik[$nik] = $excelRow;
-
+            /*
+             * Baris valid dimasukkan ke daftar penyimpanan.
+             */
             $valid[] = [
                 'row' => $excelRow,
                 'name' => $name,
@@ -599,15 +727,22 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                 'province' => $participantProvince,
             ];
 
+            /*
+             * Informasi preview.
+             */
             if ($this->dryRun) {
-                $districtName = trim((string) $district->name);
+                $districtName = trim(
+                    (string) $district->name
+                );
 
                 $this->districtSummary[$districtName] =
                     ($this->districtSummary[$districtName] ?? 0) + 1;
 
-                $existing !== null
-                    ? $this->previewUpdate++
-                    : $this->previewNew++;
+                if ($existing !== null) {
+                    $this->previewUpdate++;
+                } else {
+                    $this->previewNew++;
+                }
 
                 $this->previewRows[] = [
                     'row' => $excelRow,
@@ -616,12 +751,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                     'nik' => $nik,
                     'nip' => $nip !== '' ? $nip : '-',
 
-                    'district_raw' => DistrictResolver::clean($rawDistrict),
+                    'district_raw' => DistrictResolver::clean(
+                        $rawDistrict
+                    ),
 
-                    /*
-                     * Nilai provinsi yang dibaca dari kolom L.
-                     * Digunakan oleh halaman preview.
-                     */
                     'province_raw' => $rawProvince !== ''
                         ? $rawProvince
                         : '-',
@@ -632,7 +765,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
                     'district' => $districtName,
                     'status' => 'ok',
-                    'action' => $existing !== null ? 'update' : 'new',
+                    'action' => $existing !== null
+                        ? 'update'
+                        : 'new',
+
                     'message' => '',
                 ];
             }
@@ -642,23 +778,31 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     }
 
     /* =====================================================
-       PEMERIKSAAN IDENTITAS
+       PEMERIKSAAN IDENTITAS PESERTA
     ===================================================== */
 
-    private function checkIdentity(string $nik, string $nip): array
-    {
+    private function checkIdentity(
+        string $nik,
+        string $nip
+    ): array {
         $byNik = Participant::query()
             ->where('nik', $nik)
             ->first();
 
         $byNip = null;
 
-        if ($nip !== '' && $this->hasColumn('participants', 'nip')) {
+        if (
+            $nip !== '' &&
+            $this->hasColumn('participants', 'nip')
+        ) {
             $byNip = Participant::query()
                 ->where('nip', $nip)
                 ->first();
         }
 
+        /*
+         * NIK dan NIP ditemukan pada dua peserta berbeda.
+         */
         if (
             $byNik &&
             $byNip &&
@@ -671,13 +815,22 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             ];
         }
 
+        /*
+         * NIP ditemukan tetapi NIK tidak sesuai.
+         */
         if (!$byNik && $byNip) {
-            $existingNik = trim((string) ($byNip->nik ?? ''));
+            $existingNik = trim(
+                (string) ($byNip->nik ?? '')
+            );
 
-            if ($existingNik !== '' && $existingNik !== $nik) {
+            if (
+                $existingNik !== '' &&
+                $existingNik !== $nik
+            ) {
                 return [
                     'error' => 'NIP ini sudah terdaftar pada peserta dengan NIK ' .
-                        $existingNik . '. Periksa kembali NIK dan NIP.',
+                        $existingNik .
+                        '. Periksa kembali NIK dan NIP.',
                     'column' => 'NIP',
                     'participant' => null,
                 ];
@@ -692,7 +845,7 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     }
 
     /* =====================================================
-       TAHAP 2: PENYIMPANAN
+       TAHAP 2: PENYIMPANAN PESERTA
     ===================================================== */
 
     private function saveEntries(
@@ -702,15 +855,17 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     ): void {
         foreach ($entries as $entry) {
             $data = $entry['data'];
+
             $name = $entry['name'];
             $nik = $entry['nik'];
             $nip = $entry['nip'];
 
-            $districtName = trim((string) $entry['district']->name);
+            $districtName = trim(
+                (string) $entry['district']->name
+            );
 
             /*
              * Provinsi peserta berasal dari kolom L Excel.
-             * Tidak mengambil nilai dari $this->provinceId.
              */
             $participantProvince = trim(
                 (string) ($entry['province'] ?? '')
@@ -726,7 +881,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                     $districtName,
                     $participantProvince
                 ): array {
-                    $participant = $this->findParticipant($nik, $nip);
+                    $participant = $this->findParticipant(
+                        $nik,
+                        $nip
+                    );
 
                     $isNew = !$participant;
 
@@ -748,6 +906,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                         $data['gender'] ?? null
                     );
 
+                    /*
+                     * Instansi peserta.
+                     */
                     $this->setParticipantColumn(
                         $participant,
                         'institution',
@@ -761,18 +922,18 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                     );
 
                     /*
-                     * PROVINSI PESERTA:
-                     * Disimpan dari kolom L ke participants.province.
+                     * Provinsi asal peserta.
+                     * Sumber: kolom L atau header provinsi peserta.
                      */
                     $this->setParticipantColumn(
                         $participant,
                         'province',
-                        $participantProvince
+                        $participantProvince,
+                        true
                     );
 
                     /*
-                     * KABUPATEN/KOTA PESERTA:
-                     * Tetap disimpan ke participants.district.
+                     * Kabupaten/kota asal peserta.
                      */
                     $this->setParticipantColumn(
                         $participant,
@@ -807,6 +968,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
                     $participant->save();
 
+                    /*
+                     * Buat riwayat pelatihan peserta.
+                     */
                     $history = TrainingHistory::firstOrCreate(
                         [
                             'participant_id' => $participant->id,
@@ -817,8 +981,15 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                         ]
                     );
 
+                    /*
+                     * Simpan kabupaten/kota peserta pada riwayat
+                     * jika kolom tersebut tersedia.
+                     */
                     if (
-                        $this->hasColumn('training_histories', 'district') &&
+                        $this->hasColumn(
+                            'training_histories',
+                            'district'
+                        ) &&
                         $history->district !== $districtName
                     ) {
                         $history->district = $districtName;
@@ -886,7 +1057,7 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     }
 
     /* =====================================================
-       ERROR
+       PENGELOLAAN ERROR
     ===================================================== */
 
     private function addError(
@@ -900,7 +1071,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             'row' => $row,
             'name' => $name,
             'column' => $column,
-            'value' => $value === null ? '' : (string) $value,
+            'value' => $value === null
+                ? ''
+                : (string) $value,
             'message' => $message,
         ];
     }
@@ -910,7 +1083,14 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         string $column,
         string $message
     ): void {
-        $this->addError($row, '-', $column, '', $message);
+        $this->addError(
+            $row,
+            '-',
+            $column,
+            '',
+            $message
+        );
+
         $this->fatal = true;
     }
 
@@ -933,11 +1113,12 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     }
 
     /* =====================================================
-       PEMBACAAN EXCEL
+       PEMBACAAN DAN PENCARIAN HEADER EXCEL
     ===================================================== */
 
-    private function locateHeaderIndex(Collection $list): ?int
-    {
+    private function locateHeaderIndex(
+        Collection $list
+    ): ?int {
         $limit = min(
             self::HEADER_SCAN_LIMIT,
             $list->count()
@@ -965,8 +1146,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         return null;
     }
 
-    private function isEmptyRow(array $data): bool
-    {
+    private function isEmptyRow(
+        array $data
+    ): bool {
         foreach ([
             'name',
             'nik',
@@ -979,7 +1161,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             'institution',
             'district',
         ] as $field) {
-            if (trim((string) ($data[$field] ?? '')) !== '') {
+            if (
+                trim((string) ($data[$field] ?? '')) !== ''
+            ) {
                 return false;
             }
         }
@@ -987,8 +1171,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         return true;
     }
 
-    private function normalizeHeaders(Collection $row): array
-    {
+    private function normalizeHeaders(
+        Collection $row
+    ): array {
         $headers = [];
 
         foreach ($row as $index => $value) {
@@ -998,9 +1183,12 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         return $headers;
     }
 
-    private function normalizeText(mixed $value): string
-    {
-        return Str::of(DistrictResolver::clean($value))
+    private function normalizeText(
+        mixed $value
+    ): string {
+        return Str::of(
+            DistrictResolver::clean($value)
+        )
             ->lower()
             ->replace(['/', '.', '-', '_'], ' ')
             ->squish()
@@ -1017,7 +1205,13 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         );
 
         foreach ($headers as $index => $header) {
-            if (in_array($header, $normalizedAliases, true)) {
+            if (
+                in_array(
+                    $header,
+                    $normalizedAliases,
+                    true
+                )
+            ) {
                 return $index;
             }
         }
@@ -1026,11 +1220,11 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     }
 
     /**
-     * Membaca semua kolom peserta.
+     * Membaca semua kolom biodata peserta.
      *
      * Provinsi peserta:
      * 1. Cari berdasarkan header provinsi.
-     * 2. Jika header tidak dikenali, baca kolom L (index 11).
+     * 2. Jika header tidak ditemukan, gunakan kolom L.
      */
     private function mapRow(
         Collection $row,
@@ -1038,12 +1232,14 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     ): array {
         $result = [];
 
-        foreach (self::FIELD_ALIASES as $field => $names) {
-            $column = $this->findColumn($headers, $names);
+        foreach (self::FIELD_ALIASES as $field => $aliases) {
+            $column = $this->findColumn(
+                $headers,
+                $aliases
+            );
 
             /*
-             * Fallback khusus provinsi peserta:
-             * kolom L Excel = index 11.
+             * Fallback provinsi peserta ke kolom L.
              */
             if (
                 $field === 'province' &&
@@ -1056,7 +1252,16 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
                 ? $this->cellToString($row->get($column))
                 : '';
 
-            if (in_array($field, ['nik', 'nip'], true)) {
+            /*
+             * Normalisasi NIK dan NIP.
+             */
+            if (
+                in_array(
+                    $field,
+                    ['nik', 'nip'],
+                    true
+                )
+            ) {
                 $value = ltrim($value, "'`");
 
                 $value = preg_replace(
@@ -1072,8 +1277,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         return $result;
     }
 
-    private function emptyIfDash(string $value): string
-    {
+    private function emptyIfDash(
+        string $value
+    ): string {
         $value = trim($value);
 
         if (
@@ -1086,8 +1292,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         return $value;
     }
 
-    private function cellToString(mixed $value): string
-    {
+    private function cellToString(
+        mixed $value
+    ): string {
         if ($value === null) {
             return '';
         }
@@ -1155,7 +1362,9 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         array $data,
         array $headers
     ): array {
-        $message = strtolower($e->getMessage());
+        $message = strtolower(
+            $e->getMessage()
+        );
 
         if (
             str_contains($message, 'duplicate') ||
@@ -1175,24 +1384,70 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         }
 
         $columnMap = [
-            'nik' => ['participants.nik', 'nik'],
-            'nip' => ['participants.nip', 'nip'],
-            'name' => ['participants.name'],
-            'gender' => ['gender', 'jenis kelamin'],
-            'rank' => ['rank', 'pangkat', 'golongan'],
-            'profession' => ['profession', 'profesi'],
-            'email' => ['email'],
-            'phone' => ['phone', 'telepon', 'no_hp'],
-            'institution' => ['institution', 'instansi', 'unit_kerja'],
-            'district' => ['district', 'wilayah'],
-            'province' => ['province'],
+            'nik' => [
+                'participants.nik',
+                'nik',
+            ],
+
+            'nip' => [
+                'participants.nip',
+                'nip',
+            ],
+
+            'name' => [
+                'participants.name',
+            ],
+
+            'gender' => [
+                'gender',
+                'jenis kelamin',
+            ],
+
+            'rank' => [
+                'rank',
+                'pangkat',
+                'golongan',
+            ],
+
+            'profession' => [
+                'profession',
+                'profesi',
+            ],
+
+            'email' => [
+                'email',
+            ],
+
+            'phone' => [
+                'phone',
+                'telepon',
+                'no_hp',
+            ],
+
+            'institution' => [
+                'institution',
+                'instansi',
+                'unit_kerja',
+            ],
+
+            'district' => [
+                'district',
+                'wilayah',
+            ],
+
+            'province' => [
+                'province',
+            ],
         ];
 
         foreach ($columnMap as $field => $keywords) {
             foreach ($keywords as $keyword) {
                 if (str_contains($message, $keyword)) {
                     return [
-                        $this->getColumnLabel($headers, $field),
+                        $this->getColumnLabel(
+                            $headers,
+                            $field
+                        ),
                         (string) ($data[$field] ?? ''),
                     ];
                 }
@@ -1215,9 +1470,11 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         ];
     }
 
-    private function explainError(Throwable $e): string
-    {
+    private function explainError(
+        Throwable $e
+    ): string {
         $message = $e->getMessage();
+
         $lower = strtolower($message);
 
         if (
@@ -1291,17 +1548,37 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
     /**
      * Membuat atau menemukan data pelatihan.
      *
-     * Provinsi pelatihan:
-     * trainings.province_id
+     * Metadata Excel:
      *
-     * Tidak mengambil provinsi dari kolom L peserta.
+     * Baris 2 : Nama pelatihan
+     * Baris 3 : Bentuk pelatihan
+     * Baris 4 : Instansi pelatihan
+     * Baris 5 : Penyelenggara
+     * Baris 6 : Provinsi pelatihan
+     * Baris 7 : Kabupaten/kota pelatihan
+     * Baris 8 : Tanggal mulai dan tanggal selesai
+     *
+     * Data peserta:
+     *
+     * Kolom Instansi peserta : participants.institution
+     * Kolom Kabupaten/kota   : participants.district
+     * Kolom Provinsi         : participants.province
      */
     private function findOrCreateTraining(): Training
     {
-        $batchNumber = trim($this->batchNumber);
+        $batchNumber = trim(
+            $this->batchNumber
+        );
 
+        /*
+         * Membuat kode berdasarkan gabungan metadata.
+         * Metadata berbeda akan menghasilkan kode berbeda.
+         */
         $codeSource = implode('|', [
             trim($this->trainingName),
+            trim($this->trainingForm),
+            trim($this->institution),
+            trim($this->trainingDistrict),
             $this->startDate ?? '',
             $this->endDate ?? '',
             trim($this->organizer),
@@ -1313,7 +1590,11 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         ]);
 
         $code = 'IMP-' . strtoupper(
-            substr(hash('sha256', $codeSource), 0, 16)
+            substr(
+                hash('sha256', $codeSource),
+                0,
+                16
+            )
         );
 
         $training = Training::firstOrNew([
@@ -1322,12 +1603,14 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
 
         $isNew = !$training->exists;
 
-        $training->name = trim($this->trainingName);
+        $training->name = trim(
+            $this->trainingName
+        );
 
         $this->setTrainingColumn(
             $training,
             'batch_number',
-            $batchNumber
+            trim($this->batchNumber)
         );
 
         $this->setTrainingColumn(
@@ -1337,31 +1620,73 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
         );
 
         /*
-         * Provinsi pelatihan tetap dari metadata/import controller.
+         * Provinsi pelatihan.
+         * Menggunakan province_id dari metadata baris 6.
          */
         if ($this->provinceId !== null) {
             $training->province_id = $this->provinceId;
         }
 
+        /*
+         * Bentuk pelatihan dari baris 3.
+         */
+        $this->setTrainingColumn(
+            $training,
+            'training_form',
+            trim($this->trainingForm)
+        );
+
+        /*
+         * Instansi pelatihan dari baris 4.
+         * Bukan instansi peserta.
+         */
+        $this->setTrainingColumn(
+            $training,
+            'institution',
+            trim($this->institution)
+        );
+
+        /*
+         * Penyelenggara dari baris 5.
+         */
         $this->setTrainingColumn(
             $training,
             'organizer',
             trim($this->organizer)
         );
 
+        /*
+         * Kabupaten/kota lokasi pelatihan dari baris 7.
+         * Bukan kabupaten/kota peserta.
+         */
+        $this->setTrainingColumn(
+            $training,
+            'district',
+            trim($this->trainingDistrict)
+        );
+
+        /*
+         * Kategori pelatihan.
+         */
         $this->setTrainingColumn(
             $training,
             'training_category_id',
             $this->trainingCategoryId
         );
 
+        /*
+         * Jumlah JPL.
+         */
         $this->setTrainingColumn(
             $training,
             'jpl',
             $this->jpl
         );
 
-        if ($this->startDate) {
+        /*
+         * Tanggal mulai pelatihan dari baris 8.
+         */
+        if ($this->startDate !== null) {
             $this->setTrainingColumn(
                 $training,
                 'start_date',
@@ -1369,7 +1694,10 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             );
         }
 
-        if ($this->endDate) {
+        /*
+         * Tanggal selesai pelatihan dari baris 8.
+         */
+        if ($this->endDate !== null) {
             $this->setTrainingColumn(
                 $training,
                 'end_date',
@@ -1377,17 +1705,37 @@ class TrainingImport extends StringValueBinder implements ToCollection, WithCust
             );
         }
 
-        if ($this->facilitation !== '') {
+        /*
+         * Keterangan tambahan jika digunakan.
+         */
+        if (trim($this->facilitation) !== '') {
             $this->setTrainingColumn(
                 $training,
                 'description',
-                $this->facilitation
+                trim($this->facilitation)
             );
         }
 
-        if ($this->startDate && $this->endDate) {
-            $start = new \DateTimeImmutable($this->startDate);
-            $end = new \DateTimeImmutable($this->endDate);
+        /*
+         * Menghitung durasi pelatihan.
+         */
+        if (
+            $this->startDate !== null &&
+            $this->endDate !== null
+        ) {
+            $start = new \DateTimeImmutable(
+                $this->startDate
+            );
+
+            $end = new \DateTimeImmutable(
+                $this->endDate
+            );
+
+            if ($end < $start) {
+                throw new \InvalidArgumentException(
+                    'Tanggal selesai pelatihan tidak boleh lebih awal dari tanggal mulai.'
+                );
+            }
 
             $this->setTrainingColumn(
                 $training,

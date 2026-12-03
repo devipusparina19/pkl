@@ -1,8 +1,10 @@
 @php
     /*
      * Variabel turunan dari PublicDashboardController.
-     * Controller mengirim genderStats dengan key L dan P, bukan maleCount/femaleCount.
+     * Controller mengirim genderStats dengan key L dan P.
      */
+    $scope = (string) ($scope ?? '');
+
     $maleCount = (int) ($genderStats['L'] ?? 0);
     $femaleCount = (int) ($genderStats['P'] ?? 0);
     $genderTotal = $maleCount + $femaleCount;
@@ -14,9 +16,88 @@
     $maxTop = max(1, (int) collect($topNakes ?? [])->max('total'));
     $maxBottom = max(1, (int) collect($bottomNakes ?? [])->max('total'));
 
-    // Filter bertingkat: tahun > provinsi > kab/kota > sumber dana
-    $province = (string) ($province ?? '');
-    $provinces = collect($provinces ?? []);
+    $trainingList = collect($trainingList ?? []);
+
+    $emptyLabel = 'Belum diisi';
+
+    /*
+     * Bagian yang ditampilkan:
+     * - Semua data : data peserta + daftar pelatihan
+     * - Peserta    : fokus peserta (tanpa jumlah pelatihan)
+     * - Pelatihan  : fokus pelatihan (tanpa jumlah peserta)
+     */
+    $showParticipants = $scope !== 'pelatihan';
+    $showTrainings = $scope !== 'peserta';
+
+    $scopeLabel = match ($scope) {
+        'peserta'   => 'Peserta',
+        'pelatihan' => 'Pelatihan',
+        default     => 'Semua Data (Peserta & Pelatihan)',
+    };
+
+    /* Ringkasan filter aktif */
+    $summary = ['Tahun ' . $year, $scopeLabel];
+
+    if ($scope === 'peserta') {
+        $summary[] = 'Provinsi asal: ' . ($pProvince !== '' ? $pProvince : 'semua');
+        $summary[] = 'Kab/Kota asal: ' . ($pDistrict !== '' ? $pDistrict : 'semua');
+    }
+
+    if ($scope === 'pelatihan') {
+        $summary[] = 'Provinsi pelatihan: ' . ($tProvince !== '' ? $tProvince : 'semua');
+        $summary[] = 'Kab/Kota pelatihan: ' . ($tDistrict !== '' ? $tDistrict : 'semua');
+        $summary[] = 'Sumber dana: ' . ($fundingSource !== '' ? $fundingSource : 'semua');
+    }
+
+    /* Keterangan statistik mengikuti jenis data */
+    $capParticipants = match ($scope) {
+        'peserta' => 'Jumlah peserta unik sesuai filter asal peserta yang dipilih',
+        default   => 'Jumlah seluruh peserta unik yang mengikuti pelatihan pada tahun ' . $year,
+    };
+
+    $capTrainings = match ($scope) {
+        'pelatihan' => 'Jumlah pelatihan sesuai filter pelatihan yang dipilih',
+        default     => 'Jumlah seluruh pelatihan yang terlaksana pada tahun ' . $year,
+    };
+
+    /* Jumlah kartu statistik yang tampil */
+    $statCount = 1 + ($showParticipants ? 1 : 0) + ($showTrainings ? 1 : 0);
+
+    /* Kartu ringkasan di hero mengikuti fokus data */
+    if ($scope === 'pelatihan') {
+        $plateNum = (int) $totalTrainings;
+        $plateCap = 'pelatihan terlaksana';
+        $plateRow = [
+            ['Pelatihan', 'fokus data yang ditampilkan'],
+            [$year, 'tahun laporan'],
+        ];
+    } elseif ($scope === 'peserta') {
+        $plateNum = (int) $totalParticipants;
+        $plateCap = 'peserta sudah dilatih';
+        $plateRow = [
+            ['Peserta', 'fokus data yang ditampilkan'],
+            [$year, 'tahun laporan'],
+        ];
+    } else {
+        $plateNum = (int) $totalParticipants;
+        $plateCap = 'peserta sudah dilatih';
+        $plateRow = [
+            [number_format($totalTrainings, 0, ',', '.'), 'pelatihan terlaksana'],
+            [$year, 'tahun laporan'],
+        ];
+    }
+
+    $fmtDate = function ($date) {
+        if (!$date) {
+            return null;
+        }
+
+        try {
+            return \Carbon\Carbon::parse($date)->translatedFormat('d M Y');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    };
 @endphp
 
 <!DOCTYPE html>
@@ -216,7 +297,7 @@ img{display:block;max-width:100%}
   font:800 18px var(--f-display);color:#fff;transition:transform .35s var(--ease),background .25s}
 .flow-step:hover .num{transform:scale(1.12);background:var(--royal)}
 .flow-step h3{margin-top:var(--s3);font:700 22px/1.3 var(--f-display);letter-spacing:-.02em}
-.flow-step p{margin-top:8px;max-width:30ch;font-size:15px;line-height:1.75;color:rgba(255,255,255,.7)}
+.flow-step p{margin-top:8px;max-width:32ch;font-size:15px;line-height:1.75;color:rgba(255,255,255,.7)}
 .flow-step a{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-weight:700;font-size:15px;color:var(--cyan)}
 .flow-step a .icon{width:16px;height:16px;transition:transform .25s var(--ease)}
 .flow-step a:hover .icon{transform:translateX(4px)}
@@ -236,7 +317,7 @@ img{display:block;max-width:100%}
 .filter-reset{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;color:var(--slate);transition:background .25s,color .25s}
 .filter-reset:hover{background:var(--ice);color:var(--royal)}
 .filter-reset .icon{width:16px;height:16px}
-.filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);align-items:end}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s2);align-items:end}
 .field{min-width:0}
 .field label{display:block;margin-bottom:8px;font-size:14px;font-weight:700;color:#40536a}
 .field select{width:100%;height:56px;padding:0 40px 0 16px;border:1.5px solid var(--border);border-radius:var(--r);color:var(--ink);font-size:16px;
@@ -256,8 +337,17 @@ img{display:block;max-width:100%}
 .filter.is-loading .btn-apply .spin{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* RINGKASAN FILTER AKTIF */
+.filter-summary{margin-top:var(--s3);padding:16px 18px;border:1px dashed #cfdcf0;border-radius:var(--r);background:var(--ice)}
+.filter-summary-label{display:block;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--slate)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid var(--border);font-size:13px;font-weight:600;color:#3c4f66;overflow-wrap:anywhere}
+.chip:first-child{background:var(--soft);border-color:#cfe0fb;color:var(--royal)}
+.filter-hint{margin-top:12px;font-size:13px;line-height:1.7;color:var(--slate)}
+
 /* BENTO STATS */
 .bento{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)}
+.bento.bento-2{grid-template-columns:1.35fr 1fr}
 .stat{position:relative;overflow:hidden;isolation:isolate;padding:30px;border:1px solid var(--border);border-radius:var(--r-lg);background:#fff;transition:transform .35s var(--ease),box-shadow .35s}
 .stat:hover{transform:translateY(-5px);box-shadow:var(--shadow)}
 /* spotlight mengikuti kursor: hanya transform + opacity */
@@ -278,10 +368,10 @@ img{display:block;max-width:100%}
 /* DATA PANELS */
 .panels{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);
   grid-template-areas:"gen nak" "wil wil";gap:var(--s2);align-items:stretch}
-.stack{display:contents}
-.panels>.panel:first-child{grid-area:wil}
-.stack>.panel:nth-child(1){grid-area:gen}
-.stack>.panel:nth-child(2){grid-area:nak}
+.panels>.p-gen{grid-area:gen}
+.panels>.p-nak{grid-area:nak}
+.panels>.p-wil{grid-area:wil}
+.panels+.panels-one{margin-top:var(--s2)}
 
 /* panel mengisi tinggi yang sama, isi tidak menyisakan ruang kosong */
 .panels .panel{display:flex;flex-direction:column}
@@ -289,7 +379,7 @@ img{display:block;max-width:100%}
 .panels .gender-content{align-content:center}
 
 /* rekap wilayah: daftar jadi beberapa kolom */
-.panels>.panel:first-child .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));column-gap:56px}
+.panels>.p-wil .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));column-gap:56px}
 .panel{min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--r-lg);background:#fff}
 .panel-head{padding:28px 30px 22px;border-bottom:1px solid var(--border)}
 .panel-head h3{font:700 22px/1.35 var(--f-display);letter-spacing:-.025em;color:var(--navy)}
@@ -319,6 +409,19 @@ img{display:block;max-width:100%}
 .rank-title h4{font:700 18px/1.3 var(--f-display);letter-spacing:-.02em;color:var(--navy)}
 .rank-title p{font-size:13px;color:var(--slate)}
 .pos{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:10px;border-radius:8px;background:var(--soft);color:var(--royal);font:700 12px var(--f-display);flex-shrink:0}
+
+/* DAFTAR PELATIHAN */
+.panel-head-flex{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s2)}
+.panel-count{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--soft);color:var(--royal);font:700 14px var(--f-display);white-space:nowrap;flex-shrink:0}
+.tl-scroll{max-height:760px;overflow-y:auto;padding-right:10px;scrollbar-width:thin}
+.tlist{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:56px}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 16px;align-items:start;padding:18px 0;border-bottom:1px solid #edf1f5}
+.tl-name{font-size:15px;font-weight:700;line-height:1.55;color:var(--navy);overflow-wrap:anywhere}
+.tl-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px;line-height:1.5;color:var(--slate)}
+.tl-meta span{display:inline-flex;align-items:center;gap:6px}
+.tl-meta .icon{width:14px;height:14px;color:var(--royal)}
+.tl-count{text-align:right;font:700 18px/1 var(--f-display);letter-spacing:-.02em;color:var(--navy);font-variant-numeric:tabular-nums}
+.tl-count small{display:block;margin-top:4px;font:500 12px var(--f-body);color:var(--slate);letter-spacing:0}
 
 /* DIAGRAM JENIS KELAMIN */
 .gender-content{padding:30px;display:grid;grid-template-columns:minmax(220px,.85fr) minmax(240px,1fr);align-items:center;gap:40px}
@@ -369,7 +472,7 @@ img{display:block;max-width:100%}
   .flow-steps{grid-template-columns:1fr 1fr;row-gap:var(--s4)}
   .flow-rail{display:none}
   .filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bento{grid-template-columns:1fr 1fr}
+  .bento,.bento.bento-2{grid-template-columns:1fr 1fr}
   .stat.feature{grid-column:1/-1}
   .panels{grid-template-columns:1fr;grid-template-areas:"gen" "nak" "wil"}
 }
@@ -394,9 +497,14 @@ img{display:block;max-width:100%}
   .dash-head{flex-direction:column;align-items:flex-start}
   .filter{padding:22px 16px}
   .filter-grid{grid-template-columns:1fr}
-  .bento{grid-template-columns:1fr}
+  .bento,.bento.bento-2{grid-template-columns:1fr}
   .stat{padding:24px}
   .panel-head,.panel-body{padding-inline:18px}
+  .panel-head-flex{flex-direction:column}
+  .tlist{grid-template-columns:1fr}
+  .tl{grid-template-columns:auto minmax(0,1fr)}
+  .tl-count{grid-column:2;text-align:left}
+  .tl-count small{display:inline;margin-left:4px}
   .rank-wrap{grid-template-columns:1fr}
   .rank{padding:22px 18px}
   .rank+.rank{border-left:0;border-top:1px solid var(--border)}
@@ -437,6 +545,8 @@ img{display:block;max-width:100%}
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"/></symbol>
     <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
   </defs>
 </svg>
 
@@ -507,8 +617,9 @@ img{display:block;max-width:100%}
 
       <p class="hero-lead hero-fade f2">
         ARTA menyajikan rekam riwayat dan ringkasan data pelatihan tenaga kesehatan
-        Bapelkes Provinsi Kalimantan Selatan. Temukan data berdasarkan tahun,
-        kabupaten/kota atau mitra asal peserta, serta sumber dana
+        Bapelkes Provinsi Kalimantan Selatan. Pilih tahun, lalu telusuri data
+        peserta berdasarkan provinsi dan kabupaten/kota asal, atau data pelatihan
+        berdasarkan provinsi, kabupaten/kota, dan sumber dana pelatihan
         dalam satu aplikasi terintegrasi.
       </p>
 
@@ -534,23 +645,21 @@ img{display:block;max-width:100%}
         Data pelatihan tahun {{ $year }}
       </div>
 
-      <div class="plate-num" data-count="{{ (int) $totalParticipants }}">{{ number_format($totalParticipants, 0, ',', '.') }}</div>
-      <div class="plate-cap">peserta sudah dilatih</div>
+      <div class="plate-num" data-count="{{ $plateNum }}">{{ number_format($plateNum, 0, ',', '.') }}</div>
+      <div class="plate-cap">{{ $plateCap }}</div>
 
       <div class="plate-rule"></div>
 
       <div class="plate-row">
-        <div>
-          <b>{{ number_format($totalTrainings, 0, ',', '.') }}</b>
-          <small>pelatihan terlaksana</small>
-        </div>
-        <div>
-          <b>{{ $year }}</b>
-          <small>tahun laporan</small>
-        </div>
+        @foreach ($plateRow as $item)
+          <div>
+            <b>{{ $item[0] }}</b>
+            <small>{{ $item[1] }}</small>
+          </div>
+        @endforeach
       </div>
 
-      <div class="plate-note"><span class="dot"></span> Mengikuti filter pada bagian Data Pelatihan</div>
+      <div class="plate-note"><span class="dot"></span> Mengikuti tahun dan filter pada bagian Data Pelatihan</div>
     </aside>
   </div>
 </section>
@@ -563,6 +672,7 @@ img{display:block;max-width:100%}
         <span>Rekam Riwayat Pelatihan</span>
         <span>Tenaga Kesehatan</span>
         <span>Sebaran Wilayah Peserta</span>
+        <span>Daftar Pelatihan</span>
         <span>Sumber Dana</span>
         <span>Bapelkes Kalimantan Selatan</span>
         <span>Data Terintegrasi</span>
@@ -585,14 +695,15 @@ img{display:block;max-width:100%}
         menyajikan informasi pelatihan Bapelkes Provinsi Kalimantan Selatan.
       </p>
       <p>
-        Informasi yang tersedia mencakup ringkasan pelatihan, jumlah peserta,
-        rekap berdasarkan kabupaten/kota atau mitra asal peserta, serta
-        partisipasi tenaga kesehatan, sehingga gambaran data pelatihan
-        lebih mudah dipahami.
+        Informasi yang tersedia mencakup ringkasan pelatihan dan jumlah peserta
+        pada tahun tertentu. Data peserta dapat disaring berdasarkan provinsi dan
+        kabupaten/kota asal, sedangkan data pelatihan dapat disaring berdasarkan
+        provinsi, kabupaten/kota, dan sumber dana pelatihan, sehingga gambaran
+        data pelatihan lebih mudah dipahami.
       </p>
 
       <ul class="about-list">
-        @foreach (['Rekam riwayat pelatihan', 'Ringkasan statistik', 'Filter data pelatihan', 'Rekap partisipasi'] as $point)
+        @foreach (['Rekam riwayat pelatihan', 'Ringkasan statistik per tahun', 'Filter data peserta & pelatihan', 'Rekap partisipasi'] as $point)
           <li>
             <span class="tick"><svg class="icon"><use href="#i-check"/></svg></span>
             {{ $point }}
@@ -617,17 +728,17 @@ img{display:block;max-width:100%}
         <li class="flow-step">
           <div class="num">1</div>
           <h3>Pilih Tahun</h3>
-          <p>Tentukan tahun pelatihan yang ingin kamu lihat.</p>
+          <p>Tentukan tahun pelatihan. Tanpa filter lain, tampil seluruh peserta dan pelatihan pada tahun itu.</p>
         </li>
         <li class="flow-step">
           <div class="num">2</div>
-          <h3>Saring Data</h3>
-          <p>Pilih wilayah asal peserta atau sumber dana pelatihan.</p>
+          <h3>Pilih &amp; Saring Data</h3>
+          <p>Pilih data Peserta (provinsi dan kabupaten/kota asal) atau Pelatihan (provinsi, kabupaten/kota, dan sumber dana).</p>
         </li>
         <li class="flow-step">
           <div class="num">3</div>
           <h3>Baca Ringkasan</h3>
-          <p>Lihat total peserta, jumlah pelatihan, sebaran wilayah, dan profil peserta.</p>
+          <p>Fokus Peserta menampilkan jumlah peserta, sebaran wilayah, dan profil peserta. Fokus Pelatihan menampilkan jumlah dan daftar nama pelatihan.</p>
         </li>
         <li class="flow-step">
           <div class="num">4</div>
@@ -649,14 +760,15 @@ img{display:block;max-width:100%}
         <div class="kicker">Pusat Informasi Data</div>
         <h2 class="title">Data Pelatihan</h2>
         <p class="lead">
-          Jelajahi informasi pelatihan, jumlah peserta, distribusi wilayah,
-          serta partisipasi tenaga kesehatan. Gunakan filter untuk melihat data sesuai kebutuhan.
+          Jelajahi jumlah peserta, daftar pelatihan, distribusi wilayah, serta
+          partisipasi tenaga kesehatan. Pilih tahun untuk melihat seluruh data
+          pada tahun tersebut, lalu pilih Peserta atau Pelatihan untuk menyaring data lebih rinci.
         </p>
       </div>
       <div class="live"><span class="dot"></span> Data Pelatihan</div>
     </div>
 
-    <!-- FILTER BERTINGKAT: Tahun > Provinsi > Kab/Kota > Sumber Dana
+    <!-- FILTER BERTINGKAT: Tahun > Data (Peserta / Pelatihan) > filter lanjutan
          action membawa #dashboard: setelah filter dikirim, halaman mendarat di bagian ini -->
     <form method="GET" action="{{ route('public.dashboard') }}#dashboard" class="filter reveal" id="dashboard-filter" aria-busy="false">
       <div class="filter-top">
@@ -670,9 +782,11 @@ img{display:block;max-width:100%}
       </div>
 
       <div class="filter-grid">
+
+        {{-- TAHUN --}}
         <div class="field">
           <label for="year">Tahun Pelatihan</label>
-          <select name="year" id="year" data-cascade data-resets="province,district,funding_source">
+          <select name="year" id="year" data-cascade data-resets="p_province,p_district,t_province,t_district,funding_source">
             @forelse ($years as $availableYear)
               <option value="{{ $availableYear }}" @selected((int) $year === (int) $availableYear)>{{ $availableYear }}</option>
             @empty
@@ -681,35 +795,76 @@ img{display:block;max-width:100%}
           </select>
         </div>
 
+        {{-- JENIS DATA --}}
         <div class="field">
-          <label for="province">Provinsi</label>
-          <select name="province" id="province" data-cascade data-resets="district,funding_source">
-            <option value="">Semua Provinsi</option>
-            @foreach ($provinces as $item)
-              <option value="{{ $item }}" @selected($province === (string) $item)>{{ $item }}</option>
-            @endforeach
+          <label for="scope">Data yang Ditampilkan</label>
+          <select name="scope" id="scope" data-cascade data-resets="p_province,p_district,t_province,t_district,funding_source">
+            <option value="" @selected($scope === '')>Semua (Peserta &amp; Pelatihan)</option>
+            <option value="peserta" @selected($scope === 'peserta')>Peserta</option>
+            <option value="pelatihan" @selected($scope === 'pelatihan')>Pelatihan</option>
           </select>
         </div>
 
-        <div class="field">
-          <label for="district">Asal Kabupaten/Kota/Mitra Peserta</label>
-          <select name="district" id="district" data-cascade data-resets="funding_source">
-            <option value="">Semua Wilayah Peserta</option>
-            @foreach ($districts as $item)
-              <option value="{{ $item }}" @selected($district === $item)>{{ $item }}</option>
-            @endforeach
-          </select>
-        </div>
+        @if ($scope === 'peserta')
 
-        <div class="field">
-          <label for="funding_source">Sumber Dana</label>
-          <select name="funding_source" id="funding_source">
-            <option value="">Semua Sumber Dana</option>
-            @foreach ($fundingSources as $source)
-              <option value="{{ $source }}" @selected($fundingSource === $source)>{{ $source }}</option>
-            @endforeach
-          </select>
-        </div>
+          {{-- PROVINSI ASAL PESERTA --}}
+          <div class="field">
+            <label for="p_province">Provinsi Asal Peserta</label>
+            <select name="p_province" id="p_province" data-cascade data-resets="p_district">
+              <option value="">Semua Provinsi</option>
+              @foreach ($pProvinces as $item)
+                <option value="{{ $item }}" @selected($pProvince === (string) $item)>{{ $item }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          {{-- KAB/KOTA ASAL PESERTA --}}
+          <div class="field">
+            <label for="p_district">Asal Kabupaten/Kota/Mitra Peserta</label>
+            <select name="p_district" id="p_district">
+              <option value="">Semua Wilayah Peserta</option>
+              @foreach ($pDistricts as $item)
+                <option value="{{ $item }}" @selected($pDistrict === (string) $item)>{{ $item }}</option>
+              @endforeach
+            </select>
+          </div>
+
+        @elseif ($scope === 'pelatihan')
+
+          {{-- PROVINSI PELATIHAN --}}
+          <div class="field">
+            <label for="t_province">Provinsi Pelatihan</label>
+            <select name="t_province" id="t_province" data-cascade data-resets="t_district,funding_source">
+              <option value="">Semua Provinsi</option>
+              @foreach ($tProvinces as $item)
+                <option value="{{ $item }}" @selected($tProvince === (string) $item)>{{ $item }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          {{-- KAB/KOTA PELATIHAN --}}
+          <div class="field">
+            <label for="t_district">Kabupaten/Kota Pelatihan</label>
+            <select name="t_district" id="t_district" data-cascade data-resets="funding_source">
+              <option value="">Semua Kabupaten/Kota</option>
+              @foreach ($tDistricts as $item)
+                <option value="{{ $item }}" @selected($tDistrict === (string) $item)>{{ $item }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          {{-- SUMBER DANA PELATIHAN --}}
+          <div class="field">
+            <label for="funding_source">Sumber Dana Pelatihan</label>
+            <select name="funding_source" id="funding_source">
+              <option value="">Semua Sumber Dana</option>
+              @foreach ($fundingSources as $source)
+                <option value="{{ $source }}" @selected($fundingSource === (string) $source)>{{ $source }}</option>
+              @endforeach
+            </select>
+          </div>
+
+        @endif
 
         <button class="btn-apply" type="submit">
           <span class="btn-label">Terapkan Filter</span>
@@ -717,27 +872,64 @@ img{display:block;max-width:100%}
           <svg class="icon spin"><use href="#i-loader"/></svg>
         </button>
       </div>
+
+      <div class="filter-summary">
+        <span class="filter-summary-label">Data yang sedang ditampilkan</span>
+        <div class="chips">
+          @foreach ($summary as $chip)
+            <span class="chip">{{ $chip }}</span>
+          @endforeach
+        </div>
+
+        @if ($scope === '')
+          <p class="filter-hint">
+            Menampilkan seluruh peserta dan seluruh pelatihan pada tahun {{ $year }}.
+            Pilih <b>Peserta</b> untuk fokus pada data peserta (provinsi dan kabupaten/kota asal),
+            atau pilih <b>Pelatihan</b> untuk fokus pada data pelatihan (provinsi, kabupaten/kota,
+            dan sumber dana).
+          </p>
+        @elseif ($scope === 'peserta')
+          <p class="filter-hint">
+            Fokus pada <b>peserta</b>. Filter provinsi dan kabupaten/kota mengacu pada wilayah
+            <b>asal peserta</b>, bukan lokasi pelaksanaan pelatihan. Pilih
+            &ldquo;{{ $emptyLabel }}&rdquo; untuk melihat peserta yang wilayah asalnya belum tercatat.
+          </p>
+        @else
+          <p class="filter-hint">
+            Fokus pada <b>pelatihan</b>. Filter provinsi, kabupaten/kota, dan sumber dana mengacu pada
+            data <b>pelatihan</b> (lokasi pelaksanaan), bukan asal peserta. Pilih
+            &ldquo;{{ $emptyLabel }}&rdquo; untuk melihat pelatihan yang lokasinya belum tercatat.
+          </p>
+        @endif
+      </div>
     </form>
 
-    <!-- BENTO STATS -->
-    <div class="bento">
+    <!-- BENTO STATS
+         Peserta   : tanpa kartu Jumlah Pelatihan
+         Pelatihan : tanpa kartu Peserta yang Sudah Dilatih -->
+    <div class="bento bento-{{ $statCount }}">
+
+      @if ($showParticipants)
       <article class="stat feature reveal">
         <div class="stat-top">
           Peserta yang Sudah Dilatih
           <span class="stat-ico"><svg class="icon"><use href="#i-users"/></svg></span>
         </div>
         <div class="stat-val" data-count="{{ (int) $totalParticipants }}">{{ number_format($totalParticipants, 0, ',', '.') }}</div>
-        <p class="stat-cap">Jumlah peserta yang sudah dilatih per individu</p>
+        <p class="stat-cap">{{ $capParticipants }}</p>
       </article>
+      @endif
 
-      <article class="stat reveal d1">
+      @if ($showTrainings)
+      <article class="stat {{ $scope === 'pelatihan' ? 'feature' : '' }} reveal d1">
         <div class="stat-top">
           Jumlah Pelatihan
           <span class="stat-ico"><svg class="icon"><use href="#i-list"/></svg></span>
         </div>
         <div class="stat-val" data-count="{{ (int) $totalTrainings }}">{{ number_format($totalTrainings, 0, ',', '.') }}</div>
-        <p class="stat-cap">Jumlah pelatihan sesuai filter yang dipilih</p>
+        <p class="stat-cap">{{ $capTrainings }}</p>
       </article>
+      @endif
 
       <article class="stat reveal d2">
         <div class="stat-top">
@@ -749,16 +941,22 @@ img{display:block;max-width:100%}
       </article>
     </div>
 
-    <!-- DATA PANELS -->
+    @if ($showParticipants)
+    <!-- DATA PESERTA -->
     <div class="panels">
 
       <!-- REKAP WILAYAH -->
-      <section class="panel reveal">
+      <section class="panel p-wil reveal">
         <div class="panel-head">
           <h3>Rekap Peserta Berdasarkan Wilayah</h3>
           <p>
-            Jumlah peserta unik berdasarkan Kabupaten/Kota/Mitra yang tercatat pada data peserta. Wilayah mengikuti data asal
-            atau wilayah kerja peserta terbaru.
+            @if ($scope === 'peserta')
+              Jumlah peserta unik berdasarkan Kabupaten/Kota/Mitra asal peserta
+              sesuai filter provinsi dan kabupaten/kota yang dipilih pada tahun {{ $year }}.
+            @else
+              Jumlah peserta unik berdasarkan Kabupaten/Kota/Mitra asal peserta
+              untuk seluruh pelatihan pada tahun {{ $year }}.
+            @endif
           </p>
         </div>
 
@@ -784,120 +982,230 @@ img{display:block;max-width:100%}
         </div>
       </section>
 
-      <div class="stack">
+      <!-- DIAGRAM PIE JENIS KELAMIN -->
+      <section class="panel p-gen reveal d1">
+        <div class="panel-head">
+          <h3>Profil Peserta Berdasarkan Jenis Kelamin</h3>
+          <p>
+            Perbandingan jumlah peserta laki-laki dan perempuan yang mengikuti
+            pelatihan pada tahun {{ $year }}
+            @if ($scope === 'peserta')
+              sesuai filter asal peserta yang dipilih.
+            @else
+              (seluruh peserta pada tahun tersebut).
+            @endif
+          </p>
+        </div>
 
-        <!-- DIAGRAM PIE JENIS KELAMIN -->
-        <section class="panel reveal d1">
-          <div class="panel-head">
-            <h3>Profil Peserta Berdasarkan Jenis Kelamin</h3>
+        @if ($genderTotal > 0)
+        <div class="gender-content">
+          <div class="gender-chart-wrap" id="gender-wrap">
+            <canvas id="genderChart" role="img"
+                    aria-label="Diagram pie perbandingan peserta laki-laki dan perempuan"></canvas>
+          </div>
+
+          <div class="gender-summary">
+            <div class="gender-total">
+              <strong>{{ number_format($genderTotal, 0, ',', '.') }}</strong>
+              <span>Total peserta dengan data jenis kelamin</span>
+            </div>
+
+            <div class="gender-legend">
+              <div class="gender-legend-item">
+                <div class="gender-legend-label">
+                  <span class="gender-color" style="background:#2457D6"></span>
+                  Laki-laki
+                </div>
+                <div class="gender-legend-value">
+                  <strong>{{ number_format($maleCount, 0, ',', '.') }}</strong>
+                  <small>{{ number_format($malePercentage, 1, ',', '.') }}%</small>
+                </div>
+              </div>
+
+              <div class="gender-legend-item">
+                <div class="gender-legend-label">
+                  <span class="gender-color" style="background:#38C6E8"></span>
+                  Perempuan
+                </div>
+                <div class="gender-legend-value">
+                  <strong>{{ number_format($femaleCount, 0, ',', '.') }}</strong>
+                  <small>{{ number_format($femalePercentage, 1, ',', '.') }}%</small>
+                </div>
+              </div>
+            </div>
+
+            <p class="gender-note">
+              Data dihitung berdasarkan peserta unik yang mengikuti pelatihan.
+              Peserta tanpa data jenis kelamin tidak dimasukkan dalam diagram.
+            </p>
+          </div>
+        </div>
+        @else
+          <div class="empty">Belum ada data jenis kelamin peserta untuk filter ini.</div>
+        @endif
+      </section>
+
+      <!-- PARTISIPASI TENAGA KESEHATAN -->
+      <section class="panel p-nak reveal d2">
+        <div class="panel-head">
+          <h3>Partisipasi Tenaga Kesehatan</h3>
+          <p>
+            Peringkat jenis tenaga kesehatan berdasarkan jumlah peserta unik yang mengikuti pelatihan
+            pada tahun {{ $year }}
+            @if ($scope === 'peserta')
+              sesuai filter asal peserta yang dipilih.
+            @else
+              (seluruh peserta pada tahun tersebut).
+            @endif
+          </p>
+        </div>
+
+        <div class="rank-wrap">
+          <div class="rank high">
+            <div class="rank-title">
+              <span class="rank-ico"><svg class="icon"><use href="#i-up"/></svg></span>
+              <div><h4>5 Tertinggi</h4><p>Peserta terbanyak</p></div>
+            </div>
+
+            @if (isset($topNakes) && $topNakes->isNotEmpty())
+              <ol class="rows" data-bars>
+                @foreach ($topNakes as $nakes)
+                  <li class="row">
+                    <span class="row-name"><span class="pos">{{ $loop->iteration }}</span>{{ $nakes->name }}</span>
+                    <span class="row-total">{{ number_format((int) $nakes->total, 0, ',', '.') }} <small>org</small></span>
+                    <span class="bar"><i style="--w: {{ round(((int) $nakes->total / $maxTop) * 100) }}%"></i></span>
+                  </li>
+                @endforeach
+              </ol>
+            @else
+              <div class="empty">Belum ada data peserta untuk ditampilkan pada filter ini.</div>
+            @endif
+          </div>
+
+          <div class="rank low">
+            <div class="rank-title">
+              <span class="rank-ico"><svg class="icon"><use href="#i-down"/></svg></span>
+              <div><h4>5 Terendah</h4><p>Peserta paling sedikit</p></div>
+            </div>
+
+            @if (isset($bottomNakes) && $bottomNakes->isNotEmpty())
+              <ol class="rows" data-bars>
+                @foreach ($bottomNakes as $nakes)
+                  <li class="row">
+                    <span class="row-name"><span class="pos">{{ $loop->iteration }}</span>{{ $nakes->name }}</span>
+                    <span class="row-total">{{ number_format((int) $nakes->total, 0, ',', '.') }} <small>org</small></span>
+                    <span class="bar"><i style="--w: {{ round(((int) $nakes->total / $maxBottom) * 100) }}%"></i></span>
+                  </li>
+                @endforeach
+              </ol>
+            @else
+              <div class="empty">Belum ada data peserta untuk ditampilkan pada filter ini.</div>
+            @endif
+          </div>
+        </div>
+      </section>
+
+    </div>
+    @endif
+
+    @if ($showTrainings)
+    <!-- DAFTAR PELATIHAN -->
+    <div class="panels-one">
+      <section class="panel reveal">
+        <div class="panel-head panel-head-flex">
+          <div>
+            <h3>Daftar Pelatihan</h3>
             <p>
-              Perbandingan jumlah peserta laki-laki dan perempuan yang mengikuti
-              pelatihan pada tahun {{ $year }} sesuai filter yang dipilih.
+              @if ($scope === 'pelatihan')
+                Nama-nama pelatihan tahun {{ $year }} yang sesuai dengan filter
+                provinsi pelatihan, kabupaten/kota pelatihan, dan sumber dana pelatihan yang dipilih.
+              @else
+                Seluruh pelatihan yang terlaksana pada tahun {{ $year }}.
+                Pilih data Pelatihan untuk menyaring berdasarkan provinsi, kabupaten/kota, dan sumber dana.
+              @endif
             </p>
           </div>
 
-          @if ($genderTotal > 0)
-          <div class="gender-content">
-            <div class="gender-chart-wrap" id="gender-wrap">
-              <canvas id="genderChart" role="img"
-                      aria-label="Diagram pie perbandingan peserta laki-laki dan perempuan"></canvas>
+          <span class="panel-count">
+            <svg class="icon" style="width:16px;height:16px"><use href="#i-list"/></svg>
+            {{ number_format($trainingList->count(), 0, ',', '.') }} pelatihan
+          </span>
+        </div>
+
+        <div class="panel-body">
+          @if ($trainingList->isNotEmpty())
+            <div class="tl-scroll">
+              <ol class="tlist">
+                @foreach ($trainingList as $training)
+                  @php
+                    $start = $fmtDate($training->start_date);
+                    $end = $fmtDate($training->end_date);
+                    $dateText = $start
+                        ? (($end && $end !== $start) ? $start . ' – ' . $end : $start)
+                        : null;
+
+                    $districtText = trim((string) $training->district);
+                    if ($districtText === '-') {
+                        $districtText = '';
+                    }
+
+                    $provinceText = trim((string) $training->province_name);
+                    if (mb_strtolower($provinceText) === mb_strtolower($emptyLabel)) {
+                        $provinceText = '';
+                    }
+
+                    $placeText = collect([$districtText, $provinceText])
+                        ->filter()
+                        ->implode(', ');
+
+                    $fundText = trim((string) $training->funding_source);
+                    if ($fundText === '' || $fundText === '-') {
+                        $fundText = '';
+                    }
+                  @endphp
+
+                  <li class="tl">
+                    <span class="pos">{{ $loop->iteration }}</span>
+
+                    <div>
+                      <div class="tl-name">
+                        {{ $training->name }}
+                        @if (filled($training->batch_number) && trim((string) $training->batch_number) !== '-')
+                          — Angkatan {{ $training->batch_number }}
+                        @endif
+                      </div>
+
+                      <div class="tl-meta">
+                        @if ($dateText)
+                          <span><svg class="icon"><use href="#i-cal"/></svg>{{ $dateText }}</span>
+                        @endif
+
+                        @if ($placeText !== '')
+                          <span><svg class="icon"><use href="#i-pin"/></svg>{{ $placeText }}</span>
+                        @endif
+
+                        @if ($fundText !== '')
+                          <span><svg class="icon"><use href="#i-wallet"/></svg>{{ $fundText }}</span>
+                        @endif
+                      </div>
+                    </div>
+
+                    <div class="tl-count">
+                      {{ number_format((int) $training->participant_count, 0, ',', '.') }}
+                      <small>peserta</small>
+                    </div>
+                  </li>
+                @endforeach
+              </ol>
             </div>
-
-            <div class="gender-summary">
-              <div class="gender-total">
-                <strong>{{ number_format($genderTotal, 0, ',', '.') }}</strong>
-                <span>Total peserta dengan data jenis kelamin</span>
-              </div>
-
-              <div class="gender-legend">
-                <div class="gender-legend-item">
-                  <div class="gender-legend-label">
-                    <span class="gender-color" style="background:#2457D6"></span>
-                    Laki-laki
-                  </div>
-                  <div class="gender-legend-value">
-                    <strong>{{ number_format($maleCount, 0, ',', '.') }}</strong>
-                    <small>{{ number_format($malePercentage, 1, ',', '.') }}%</small>
-                  </div>
-                </div>
-
-                <div class="gender-legend-item">
-                  <div class="gender-legend-label">
-                    <span class="gender-color" style="background:#38C6E8"></span>
-                    Perempuan
-                  </div>
-                  <div class="gender-legend-value">
-                    <strong>{{ number_format($femaleCount, 0, ',', '.') }}</strong>
-                    <small>{{ number_format($femalePercentage, 1, ',', '.') }}%</small>
-                  </div>
-                </div>
-              </div>
-
-              <p class="gender-note">
-                Data dihitung berdasarkan peserta unik yang mengikuti pelatihan.
-                Peserta tanpa data jenis kelamin tidak dimasukkan dalam diagram.
-              </p>
-            </div>
-          </div>
           @else
-            <div class="empty">Belum ada data jenis kelamin peserta untuk filter ini.</div>
+            <div class="empty">Belum ada pelatihan untuk filter ini.</div>
           @endif
-        </section>
-
-        <!-- PARTISIPASI TENAGA KESEHATAN -->
-        <section class="panel reveal d2">
-          <div class="panel-head">
-            <h3>Partisipasi Tenaga Kesehatan</h3>
-            <p>Peringkat jenis tenaga kesehatan berdasarkan jumlah peserta unik yang mengikuti pelatihan sesuai filter yang dipilih.</p>
-          </div>
-
-          <div class="rank-wrap">
-            <div class="rank high">
-              <div class="rank-title">
-                <span class="rank-ico"><svg class="icon"><use href="#i-up"/></svg></span>
-                <div><h4>5 Tertinggi</h4><p>Peserta terbanyak</p></div>
-              </div>
-
-              @if (isset($topNakes) && $topNakes->isNotEmpty())
-                <ol class="rows" data-bars>
-                  @foreach ($topNakes as $nakes)
-                    <li class="row">
-                      <span class="row-name"><span class="pos">{{ $loop->iteration }}</span>{{ $nakes->name }}</span>
-                      <span class="row-total">{{ number_format((int) $nakes->total, 0, ',', '.') }} <small>org</small></span>
-                      <span class="bar"><i style="--w: {{ round(((int) $nakes->total / $maxTop) * 100) }}%"></i></span>
-                    </li>
-                  @endforeach
-                </ol>
-              @else
-                <div class="empty">Belum ada data peserta untuk ditampilkan pada filter ini.</div>
-              @endif
-            </div>
-
-            <div class="rank low">
-              <div class="rank-title">
-                <span class="rank-ico"><svg class="icon"><use href="#i-down"/></svg></span>
-                <div><h4>5 Terendah</h4><p>Peserta paling sedikit</p></div>
-              </div>
-
-              @if (isset($bottomNakes) && $bottomNakes->isNotEmpty())
-                <ol class="rows" data-bars>
-                  @foreach ($bottomNakes as $nakes)
-                    <li class="row">
-                      <span class="row-name"><span class="pos">{{ $loop->iteration }}</span>{{ $nakes->name }}</span>
-                      <span class="row-total">{{ number_format((int) $nakes->total, 0, ',', '.') }} <small>org</small></span>
-                      <span class="bar"><i style="--w: {{ round(((int) $nakes->total / $maxBottom) * 100) }}%"></i></span>
-                    </li>
-                  @endforeach
-                </ol>
-              @else
-                <div class="empty">Belum ada data peserta untuk ditampilkan pada filter ini.</div>
-              @endif
-            </div>
-          </div>
-        </section>
-
-      </div>
+        </div>
+      </section>
     </div>
+    @endif
+
   </div>
 </section>
 
@@ -994,7 +1302,7 @@ document.addEventListener('DOMContentLoaded', function () {
      ========================================================= */
   var SK = 'arta:scroll';
   var section = document.getElementById('dashboard');
-  var FILTER_KEYS = ['year', 'province', 'district', 'funding_source'];
+  var FILTER_KEYS = ['year', 'scope', 'p_province', 'p_district', 't_province', 't_district', 'funding_source'];
   var query = new URLSearchParams(window.location.search);
   var hasFilter = FILTER_KEYS.some(function (key) { return query.has(key); });
 
@@ -1063,9 +1371,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* FILTER BERTINGKAT
-       Tahun > Provinsi > Kab/Kota > Sumber Dana.
+       Tahun > Data (Peserta / Pelatihan) > filter lanjutan.
        Ubah filter induk -> filter anak dikosongkan -> form dikirim ulang
-       agar pilihan anak mengikuti pilihan induk. */
+       agar pilihan anak (dan filter yang tampil) mengikuti pilihan induk. */
     form.querySelectorAll('select[data-cascade]').forEach(function (select) {
       select.addEventListener('change', function () {
         (select.getAttribute('data-resets') || '').split(',').forEach(function (name) {

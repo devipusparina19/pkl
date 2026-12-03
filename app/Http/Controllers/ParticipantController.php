@@ -15,17 +15,17 @@ class ParticipantController extends Controller
     /**
      * Menampilkan daftar peserta.
      *
-     * Filter berantai: Tahun > Provinsi > Kabupaten/Kota.
-     * Provinsi dan Kabupaten/Kota hanya berisi nilai yang tercatat pada
-     * data peserta (pada tahun terpilih, bila tahun dipilih).
+     * Filter berantai:
+     * Tahun Pelatihan > Provinsi Asal Peserta > Kabupaten/Kota Asal Peserta.
+     *
+     * Data peserta tetap berasal dari proses impor Excel.
      */
     public function index(Request $request)
     {
         $search = trim((string) $request->query('search', ''));
 
         /*
-         * Urutan nama: asc = A-Z, desc = Z-A.
-         * Nilai selain asc/desc dikembalikan ke asc.
+         * Pengurutan nama peserta.
          */
         $sort = strtolower((string) $request->query('sort', 'asc'));
 
@@ -64,7 +64,7 @@ class ParticipantController extends Controller
             ->values();
 
         /*
-         * Filter tahun.
+         * Filter tahun pelatihan.
          */
         $yearFilter = (string) $request->query('year', 'all');
 
@@ -80,22 +80,27 @@ class ParticipantController extends Controller
             : null;
 
         /*
-         * Filter Provinsi.
-         * Hanya provinsi yang tercatat pada peserta di tahun terpilih.
-         * Nilai yang tidak tersedia diabaikan.
+         * Pilihan provinsi berdasarkan data asal peserta.
+         * Bukan provinsi tempat pelatihan diselenggarakan.
          */
-        $provinces = $this->participantOptions('province', $selectedYear);
+        $provinces = $this->participantOptions(
+            'province',
+            $selectedYear
+        );
 
-        $province = trim((string) $request->query('province', ''));
+        $province = trim(
+            (string) $request->query('province', '')
+        );
 
-        if ($province !== '' && !$provinces->contains($province)) {
+        if (
+            $province !== '' &&
+            !$provinces->contains($province)
+        ) {
             $province = '';
         }
 
         /*
-         * Filter Kabupaten/Kota/Mitra.
-         * Terikat ke tahun dan provinsi yang dipilih: hanya nama
-         * kab/kota yang tercatat pada peserta tersebut.
+         * Pilihan kabupaten/kota berdasarkan provinsi peserta.
          */
         $districts = $this->participantOptions(
             'district',
@@ -123,6 +128,9 @@ class ParticipantController extends Controller
 
         /*
          * Filter berdasarkan tahun pelatihan.
+         *
+         * Peserta akan tampil apabila memiliki riwayat
+         * mengikuti pelatihan pada tahun yang dipilih.
          */
         $participantsQuery->when(
             $selectedYear,
@@ -140,7 +148,7 @@ class ParticipantController extends Controller
         );
 
         /*
-         * Filter berdasarkan Provinsi.
+         * Filter provinsi asal peserta.
          */
         if (
             $province !== '' &&
@@ -153,7 +161,7 @@ class ParticipantController extends Controller
         }
 
         /*
-         * Filter berdasarkan Kabupaten/Kota/Mitra.
+         * Filter kabupaten/kota asal peserta.
          */
         if (
             $districtFilter !== '' &&
@@ -166,7 +174,7 @@ class ParticipantController extends Controller
         }
 
         /*
-         * Pencarian peserta.
+         * Pencarian berdasarkan data peserta.
          */
         $participantsQuery->when(
             $search !== '',
@@ -174,14 +182,19 @@ class ParticipantController extends Controller
                 $query->where(function ($subQuery) use ($search) {
                     $columns = [
                         'name',
+                        'nik',
                         'nip',
+                        'gender',
+                        'rank',
                         'institution',
+                        'unit',
                         'district',
                         'province',
+                        'position',
                         'profession',
                         'email',
                         'phone',
-                        'nik',
+                        'notes',
                     ];
 
                     foreach ($columns as $column) {
@@ -203,8 +216,7 @@ class ParticipantController extends Controller
         );
 
         /*
-         * Urutkan berdasarkan nama (A-Z / Z-A),
-         * lalu id sebagai pembeda agar pagination stabil.
+         * Pengurutan dan pagination.
          */
         $participants = $participantsQuery
             ->orderBy('name', $sort)
@@ -227,11 +239,10 @@ class ParticipantController extends Controller
     }
 
     /**
-     * Daftar nilai unik kolom peserta (province / district)
-     * yang benar-benar tercatat pada data peserta.
+     * Mengambil pilihan unik provinsi atau kabupaten/kota
+     * berdasarkan data yang sudah tercatat pada peserta.
      *
-     * - Bila $year diisi: hanya peserta yang punya riwayat pelatihan pada tahun itu.
-     * - Bila $province diisi (khusus district): hanya kab/kota pada provinsi itu.
+     * Filter tahun dan provinsi diterapkan jika dipilih.
      */
     private function participantOptions(
         string $column,
@@ -249,19 +260,33 @@ class ParticipantController extends Controller
             ->whereNotNull($column)
             ->whereRaw("TRIM({$column}) != ''");
 
+        /*
+         * Batasi pilihan berdasarkan tahun pelatihan.
+         */
         if ($year) {
             $query->whereHas(
                 'histories.training',
-                fn ($trainingQuery) => $trainingQuery->whereYear('start_date', $year)
+                function ($trainingQuery) use ($year) {
+                    $trainingQuery->whereYear(
+                        'start_date',
+                        $year
+                    );
+                }
             );
         }
 
+        /*
+         * Untuk kabupaten/kota, batasi berdasarkan provinsi.
+         */
         if (
             $column === 'district' &&
             $province !== '' &&
             Schema::hasColumn('participants', 'province')
         ) {
-            $query->whereRaw('TRIM(province) = ?', [$province]);
+            $query->whereRaw(
+                'TRIM(province) = ?',
+                [$province]
+            );
         }
 
         return $query
@@ -273,7 +298,7 @@ class ParticipantController extends Controller
     }
 
     /**
-     * Menampilkan detail peserta.
+     * Menampilkan detail peserta beserta riwayat pelatihan.
      */
     public function show(Participant $participant)
     {
@@ -282,23 +307,29 @@ class ParticipantController extends Controller
                 $query->with('training')
                     ->orderByDesc(
                         DB::raw(
-                            '(SELECT start_date FROM trainings
-                             WHERE trainings.id = training_histories.training_id)'
+                            '(SELECT start_date
+                              FROM trainings
+                              WHERE trainings.id = training_histories.training_id)'
                         )
                     );
             },
         ]);
 
-        return view('participants.show', compact('participant'));
+        return view(
+            'participants.show',
+            compact('participant')
+        );
     }
 
     /**
      * Menampilkan form edit peserta.
+     *
+     * Penambahan peserta baru tetap melalui impor Excel.
      */
     public function edit(Participant $participant)
     {
         /*
-         * Ambil semua wilayah aktif dari master data.
+         * Ambil kabupaten/kota aktif dari master data.
          */
         $districts = District::query()
             ->where('is_active', true)
@@ -306,8 +337,11 @@ class ParticipantController extends Controller
             ->pluck('name');
 
         /*
-         * Pertahankan wilayah lama jika sudah tidak aktif
-         * atau belum terdaftar di master data.
+         * Pertahankan kabupaten/kota yang sudah tersimpan
+         * meskipun belum terdaftar atau tidak aktif di master.
+         *
+         * Hal ini diperlukan agar data hasil impor Excel
+         * tetap dapat ditampilkan dan diedit.
          */
         $currentDistrict = trim(
             (string) $participant->district
@@ -344,11 +378,14 @@ class ParticipantController extends Controller
         );
 
         DB::transaction(function () use ($data, $participant) {
+            /*
+             * Perbarui data peserta.
+             */
             $participant->update($data);
 
             /*
              * Sinkronkan nama dan email akun pengguna
-             * jika peserta memiliki akun.
+             * apabila peserta memiliki akun.
              */
             if ($participant->user_id) {
                 $userData = [];
@@ -377,16 +414,26 @@ class ParticipantController extends Controller
     }
 
     /**
-     * Menghapus peserta.
+     * Menghapus data peserta beserta riwayat pelatihannya.
      */
     public function destroy(Participant $participant)
     {
         DB::transaction(function () use ($participant) {
             $userId = $participant->user_id;
 
+            /*
+             * Hapus riwayat pelatihan peserta.
+             */
             $participant->histories()->delete();
+
+            /*
+             * Hapus data peserta.
+             */
             $participant->delete();
 
+            /*
+             * Hapus akun pengguna jika peserta memilikinya.
+             */
             if ($userId) {
                 User::whereKey($userId)->delete();
             }
@@ -402,6 +449,11 @@ class ParticipantController extends Controller
 
     /**
      * Validasi data peserta.
+     *
+     * Field disesuaikan dengan data peserta dari Excel:
+     * NIK, NIP, nama, jenis kelamin, pangkat, instansi,
+     * unit, kabupaten/kota, provinsi, jabatan, profesi,
+     * email, nomor telepon, dan catatan.
      */
     private function validateParticipant(
         Request $request,
@@ -422,6 +474,14 @@ class ParticipantController extends Controller
                 'max:255',
             ],
 
+            'nik' => [
+                'nullable',
+                'string',
+                'max:30',
+                Rule::unique('participants', 'nik')
+                    ->ignore($participant?->id),
+            ],
+
             'gender' => [
                 'nullable',
                 Rule::in(['L', 'P']),
@@ -439,22 +499,37 @@ class ParticipantController extends Controller
                 'max:255',
             ],
 
-            // Provinsi peserta berasal dari kolom PROVINSI pada Excel impor.
-            'province' => [
+            'unit' => [
                 'nullable',
                 'string',
                 'max:255',
             ],
 
             /*
-             * Wilayah harus berasal dari master data District.
+             * Kabupaten/kota merupakan wilayah asal peserta.
+             * Tidak diwajibkan harus berasal dari tabel districts,
+             * karena data ini juga dapat berasal langsung dari Excel.
              */
             'district' => [
-                'required',
+                'nullable',
                 'string',
                 'max:255',
-                Rule::exists('districts', 'name')
-                    ->where('is_active', true),
+            ],
+
+            /*
+             * Provinsi asal peserta dari kolom Excel.
+             * Bukan provinsi tempat pelatihan.
+             */
+            'province' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'position' => [
+                'nullable',
+                'string',
+                'max:255',
             ],
 
             'profession' => [
@@ -476,53 +551,42 @@ class ParticipantController extends Controller
                 'string',
                 'max:30',
             ],
-        ];
 
-        /*
-         * Validasi NIK jika kolom tersedia.
-         */
-        if (Schema::hasColumn('participants', 'nik')) {
-            $rules['nik'] = [
+            'notes' => [
                 'nullable',
                 'string',
-                'max:30',
-                Rule::unique('participants', 'nik')
-                    ->ignore($participant?->id),
-            ];
-        }
-
-        /*
-         * Hilangkan aturan untuk kolom yang tidak tersedia.
-         */
-        $optionalColumns = [
-            'gender',
-            'rank',
-            'email',
-            'phone',
-            'institution',
-            'province',
-            'district',
-            'profession',
+            ],
         ];
 
-        foreach ($optionalColumns as $column) {
-            if (!Schema::hasColumn('participants', $column)) {
+        /*
+         * Hilangkan aturan untuk kolom yang memang tidak tersedia
+         * pada tabel participants.
+         */
+        foreach (array_keys($rules) as $column) {
+            if (
+                !Schema::hasColumn('participants', $column)
+            ) {
                 unset($rules[$column]);
             }
         }
 
+        /*
+         * Jalankan validasi.
+         */
         $data = $request->validate($rules);
 
         /*
-         * Hanya simpan kolom yang benar-benar tersedia
+         * Simpan hanya field yang benar-benar tersedia
          * pada tabel participants.
          */
         return array_filter(
             $data,
-            fn ($value, $key) => Schema::hasColumn(
-                'participants',
-                $key
-            ),
+            function ($value, $key) {
+                return Schema::hasColumn(
+                    'participants',
+                    $key
+                );
+            },
             ARRAY_FILTER_USE_BOTH
         );
     }

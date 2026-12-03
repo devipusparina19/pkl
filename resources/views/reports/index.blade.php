@@ -35,7 +35,6 @@
 html.rp-lock{overflow:hidden}
 .rp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* indikator memuat halaman (progress scroll sudah disediakan layout) */
 .rp-load{position:fixed;z-index:1000;top:0;left:0;right:0;height:4px;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent,var(--cyan),var(--electric),transparent);transform:translateX(-100%);transition:opacity .2s}
 .rp-busy .rp-load{opacity:1;animation:rp-sweep 1.1s linear infinite}
 @keyframes rp-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
@@ -69,7 +68,6 @@ html.rp-lock{overflow:hidden}
 .rp-count.lg b{font-size:1.6rem;line-height:1.2}
 .rp-count.pill{padding:3px 12px;border-radius:10px;background:var(--soft);color:var(--royal)}
 
-/* tombol masuk ke rincian */
 .rp-detail-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 15px;border:1px solid #C5D6F5;border-radius:10px;color:var(--royal);background:#fff;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s,transform .2s}
 .rp-detail-link .i{font-size:15px;transition:transform .2s var(--ease)}
 .rp-detail-link:hover{color:#fff;background:var(--royal);border-color:var(--royal);transform:translateY(-1px)}
@@ -86,7 +84,7 @@ html.rp-lock{overflow:hidden}
 .rp-lead{max-width:760px;margin:0;font-size:17px;line-height:1.75;color:rgba(255,255,255,.88)}
 .rp-head-actions{display:flex;flex-wrap:wrap;gap:10px}
 
-/* FILTER: selalu tampil (tidak bisa dilipat) */
+/* FILTER */
 .rp-filterbox{margin-top:16px;border:1px solid var(--border);border-radius:20px;background:#fff;box-shadow:0 10px 30px rgba(8,27,51,.05);overflow:hidden}
 .rp-fb-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--ice)}
 .rp-fb-title{display:inline-flex;align-items:center;gap:8px;margin:0;font-family:var(--display);font-size:14.5px;font-weight:700;color:var(--navy)}
@@ -95,17 +93,21 @@ html.rp-lock{overflow:hidden}
 .rp-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--soft);color:var(--royal);font-size:13.5px;font-weight:700}
 .rp-filter{padding:clamp(16px,2.4vw,24px)}
 .rp-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end}
+.rp-fgroup{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:8px 0 0;padding-top:4px;font-family:var(--display);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--royal)}
+.rp-fgroup:first-child{margin-top:0}
+.rp-fgroup::after{content:"";flex:1;height:1px;background:var(--border)}
+.rp-fgroup small{font-family:"Plus Jakarta Sans",sans-serif;font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--slate)}
 .rp-field{min-width:0}
 .rp-field label{display:block;margin-bottom:8px;font-size:14px;font-weight:700;color:var(--navy)}
-.rp-field input,.rp-field select{display:block;width:100%;min-width:0;height:50px;padding:0 14px;color:var(--text);background:var(--ice);border:1.5px solid var(--border);border-radius:12px;font-size:15px;transition:border-color .2s,box-shadow .2s,background .2s}
+.rp-field input,.rp-field select{display:block;width:100%;min-width:0;height:50px;padding:0 14px;color:var(--text);background:var(--ice);border:1.5px solid var(--border);border-radius:12px;font-size:15px;text-overflow:ellipsis;transition:border-color .2s,box-shadow .2s,background .2s}
 .rp-field input::placeholder{color:#7a8aa0}
 .rp-field input:hover,.rp-field select:hover{border-color:#c5d3e4}
 .rp-field input:focus,.rp-field select:focus{outline:none;background:#fff;border-color:var(--electric);box-shadow:0 0 0 4px rgba(52,120,246,.16)}
 .rp-field select:disabled{opacity:.6;cursor:not-allowed}
-.rp-filter-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;height:50px}
+.rp-filter-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:6px}
 
 /* KPI */
-.rp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+.rp-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
 .rp-kpi{display:flex;flex-direction:column;gap:4px;min-width:0;padding:20px 22px;border:1px solid var(--border);border-radius:20px;background:#fff;box-shadow:0 10px 30px rgba(8,27,51,.045)}
 .rp-kpi-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .rp-kpi-ico{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:var(--soft);color:var(--royal);font-size:21px}
@@ -142,6 +144,8 @@ html.rp-lock{overflow:hidden}
 .rp-hint{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:7px 14px;border-radius:999px;background:var(--soft);color:var(--royal);font-size:14px;font-weight:600}
 .rp-hint .i{font-size:16px}
 .rp-split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:stretch}
+.rp-split.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.rp-subhead{margin:26px 0 12px;font-family:var(--display);font-size:1.15rem;font-weight:700;color:var(--navy)}
 
 /* PANEL */
 .rp-panel{min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:22px;background:#fff;box-shadow:0 14px 40px rgba(8,27,51,.055)}
@@ -179,7 +183,7 @@ html.rp-lock{overflow:hidden}
 .rp-time-go .i{font-size:15px;transition:transform .2s var(--ease)}
 .rp-time:hover .rp-time-go .i{transform:translate(2px,-2px)}
 
-/* GENDER (diagram pie penuh) */
+/* GENDER */
 .rp-gender-wrap{display:grid;grid-template-columns:1fr;gap:22px;justify-items:center}
 .rp-chart-box{position:relative;width:100%;max-width:250px;height:250px}
 .rp-gender-info{width:100%}
@@ -206,7 +210,6 @@ html.rp-lock{overflow:hidden}
 .rp-empty{padding:44px 18px!important;text-align:center;color:var(--slate)!important}
 .rp-empty strong{display:block;margin-bottom:4px;font-family:var(--display);font-size:16px;color:var(--navy)}
 
-/* chip sumber dana */
 .rp-fchips{display:flex;flex-wrap:wrap;gap:6px}
 .rp-fchip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:2px 12px;border:1px solid transparent;border-radius:999px;font-size:13.5px;font-weight:700}
 .rp-fchip b{font-family:var(--display);font-variant-numeric:tabular-nums}
@@ -232,7 +235,7 @@ html.rp-lock{overflow:hidden}
 .rp-pager .rp-btn{min-height:44px;padding:0 16px}
 .rp-pager-info{font-size:14.5px;font-weight:600;color:var(--slate);text-align:center;font-variant-numeric:tabular-nums}
 
-/* SUMBER DANA */
+/* SUMBER DANA & BENTUK */
 .rp-funds{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .rp-fund{display:flex;flex-direction:column;gap:16px;min-width:0;padding:22px;border:1px solid var(--border);border-radius:20px;background:#fff;box-shadow:0 10px 30px rgba(8,27,51,.045);transition:transform .25s var(--ease),box-shadow .25s}
 .rp-fund:hover{transform:translateY(-3px);box-shadow:0 18px 40px rgba(8,27,51,.09)}
@@ -311,6 +314,7 @@ html.rp-lock{overflow:hidden}
 .rp-li-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13.5px;color:var(--slate)}
 .rp-tag{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;background:var(--soft);color:var(--royal);font-size:12.5px;font-weight:700}
 .rp-tag.alt{background:#E4EBF3;color:var(--navy)}
+.rp-tag.form{background:#E6F7FC;color:#0A6C86}
 .rp-li-count{display:flex;flex-direction:column;align-items:flex-end;flex:none;line-height:1.2}
 .rp-li-count b{font-family:var(--display);font-size:1.15rem;color:var(--royal)}
 .rp-li-count small{font-size:12.5px;font-weight:600;color:var(--slate)}
@@ -355,22 +359,22 @@ html.rp-lock{overflow:hidden}
    RESPONSIVE
    ===================================================================== */
 @media (max-width:1200px){
-    .rp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .rp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
     .rp-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:1100px){
     .rp-head{grid-template-columns:1fr;align-items:start}
     .rp-dist-list{grid-template-columns:1fr}
-    .rp-split{grid-template-columns:1fr}
+    .rp-split,.rp-split.even{grid-template-columns:1fr}
     .rp-gender-wrap{grid-template-columns:minmax(0,250px) minmax(0,1fr);align-items:center}
 }
 @media (max-width:760px){
     .rp-notes{grid-template-columns:1fr}
+    .rp-kpis{grid-template-columns:1fr}
 }
 @media (max-width:700px){
-    .rp-kpis{grid-template-columns:1fr}
     .rp-filter-grid{grid-template-columns:1fr}
-    .rp-filter-actions{display:grid;grid-template-columns:1fr;height:auto}
+    .rp-filter-actions{display:grid;grid-template-columns:1fr}
     .rp-filter-actions .rp-btn,.rp-head-actions .rp-btn{width:100%}
     .rp-pager .rp-btn{width:auto}
     .rp-fund-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -401,7 +405,6 @@ html.rp-lock{overflow:hidden}
 }
 @media (max-width:420px){
     .rp-times{grid-template-columns:1fr}
-    .rp-fund-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){
     .report-page *,.report-page *::before,.report-page *::after,.rp-drawer *{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
@@ -411,32 +414,36 @@ html.rp-lock{overflow:hidden}
 
 @php
     /* ------------------------------------------------------------------
-       DATA DARI CONTROLLER (nama variabel tidak berubah)
+       DATA DARI CONTROLLER
     ------------------------------------------------------------------ */
     $fundingRecap = collect($fundingRecap ?? []);
     $categoryRecap = collect($categoryRecap ?? []);
     $trainingRecap = collect($trainingRecap ?? []);
+    $trainingProvinceRecap = collect($trainingProvinceRecap ?? []);
+    $trainingFormRecap = collect($trainingFormRecap ?? []);
+    $trainingInstitutionRecap = collect($trainingInstitutionRecap ?? []);
     $districtFundingRecap = collect($districtFundingRecap ?? []);
     $districtFundingTotals = collect($districtFundingTotals ?? []);
     $nakesByType = collect($nakesByType ?? []);
-
-    // Sebaran jumlah keikutsertaan. Tiap item: { times: int, total_participants: int }
     $frequencyRecap = collect($frequencyRecap ?? []);
 
     $years = collect($years ?? []);
     $categories = collect($categories ?? []);
+
+    // Opsi filter DATA PELATIHAN
+    $trainingProvinces = collect($trainingProvinces ?? []);
+    $trainingDistricts = collect($trainingDistricts ?? []);
+    $trainingForms = collect($trainingForms ?? []);
+    $trainingInstitutions = collect($trainingInstitutions ?? []);
+
+    // Opsi filter DATA PESERTA
     $provinces = collect($provinces ?? []);
     $districts = collect($districts ?? []);
     $institutions = collect($institutions ?? []);
-    $participants = $participants ?? collect();
 
+    $participants = $participants ?? collect();
     $year = $year ?? now()->year;
 
-    /*
-     * PALET WARNA DIAGRAM PIE
-     * Sama persis dengan ReportExportSupport::PALETTE (Excel & PDF).
-     * Dua warna pertama sama dengan dashboard admin & publik.
-     */
     $piePalette = array_map(
         fn ($c) => '#' . $c,
         class_exists(\App\Exports\ReportExportSupport::class)
@@ -444,32 +451,31 @@ html.rp-lock{overflow:hidden}
             : ['2457D6', 'E04255', '16A34A', 'F59E0B', '7C3AED', '06B6D4', '374151', 'EC4899']
     );
 
-    /*
-     * WARNA JENIS KELAMIN: sama dengan dashboard admin, dashboard publik,
-     * Excel, dan PDF. Laki-laki biru, perempuan merah.
-     */
     $genderMaleColor = '#' . (class_exists(\App\Exports\ReportExportSupport::class)
         ? \App\Exports\ReportExportSupport::GENDER_MALE : '2457D6');
     $genderFemaleColor = '#' . (class_exists(\App\Exports\ReportExportSupport::class)
         ? \App\Exports\ReportExportSupport::GENDER_FEMALE : 'E04255');
 
-    /*
-     * FILTER KEIKUTSERTAAN: dibaca langsung dari URL agar pilihan
-     * "Semua keikutsertaan" tidak berubah menjadi 1 kali.
-     */
+    /* FILTER KEIKUTSERTAAN dibaca langsung dari URL. */
     $rawMinimum = request()->has('minimum') ? request('minimum') : 'all';
     $isAll = !is_numeric($rawMinimum) || (int) $rawMinimum < 1;
     $minimum = $isAll ? 'all' : (int) $rawMinimum;
     $minimumLabel = $isAll ? 'Semua keikutsertaan' : $minimum . ' kali keikutsertaan';
 
     $search = $search ?? request('search', '');
+
+    // Filter DATA PESERTA
+    $provinceFilter = (string) ($provinceFilter ?? request('province', ''));
     $districtFilter = (string) ($districtFilter ?? request('district', ''));
     $institutionFilter = (string) ($institutionFilter ?? request('institution', ''));
 
-    // Filter kategori (opsional, kosong = Semua Kategori) dan provinsi (opsional).
-    // Nilai sudah dibersihkan controller: pilihan yang tidak valid dikosongkan.
+    // Filter DATA PELATIHAN (sudah dibersihkan controller)
     $categoryFilter = (string) ($categoryFilter ?? request('category_id', ''));
-    $provinceFilter = (string) ($provinceFilter ?? request('province', ''));
+    $trainingProvinceFilter = (string) ($trainingProvinceFilter ?? request('training_province', ''));
+    $trainingDistrictFilter = (string) ($trainingDistrictFilter ?? request('training_district', ''));
+    $trainingFormFilter = (string) ($trainingFormFilter ?? request('training_form', ''));
+    $trainingInstitutionFilter = (string) ($trainingInstitutionFilter ?? request('training_institution', ''));
+
     $categoryLabel = optional($categories->first(fn ($c) => (string) $c->id === $categoryFilter))->name;
 
     $totalTrainings = (int) ($totalTrainings ?? 0);
@@ -484,17 +490,26 @@ html.rp-lock{overflow:hidden}
 
     $fundingMax = max(1, (int) $fundingRecap->max('total_trainings'));
     $fundingSum = max(1, (int) $fundingRecap->sum('total_trainings'));
+    $formSum = max(1, (int) $trainingFormRecap->sum('total_trainings'));
+    $formMax = max(1, (int) $trainingFormRecap->max('total_trainings'));
 
     $formatNumber = fn ($value) => number_format((int) $value, 0, ',', '.');
+
+    /* Teks pilihan dropdown dipendekkan agar daftar tidak melebar keluar halaman. */
+    $short = fn ($value, $limit = 48) => \Illuminate\Support\Str::limit((string) $value, $limit, '…');
 
     $hasDetailRoute = \Illuminate\Support\Facades\Route::has('reports.detail');
     $hasCategoryDetailRoute = \Illuminate\Support\Facades\Route::has('reports.category-details');
     $endpoint = $hasDetailRoute ? route('reports.detail') : '';
 
-    // Filter aktif ikut dikirim ke panel rincian agar angka selalu sinkron.
+    // Seluruh filter aktif ikut dikirim ke panel rincian agar angka selalu sinkron.
     $baseParams = [
         'year' => $year,
         'category_id' => $categoryFilter,
+        'training_province' => $trainingProvinceFilter,
+        'training_district' => $trainingDistrictFilter,
+        'training_form' => $trainingFormFilter,
+        'training_institution' => $trainingInstitutionFilter,
         'minimum' => $minimum,
         'search' => $search,
         'province' => $provinceFilter,
@@ -502,7 +517,6 @@ html.rp-lock{overflow:hidden}
         'institution' => $institutionFilter,
     ];
 
-    // Ekspor mengikuti filter aktif; parameter "type" ditambahkan oleh dialog ekspor.
     $exportParams = array_filter($baseParams, fn ($v) => $v !== '' && $v !== null);
 
     $excelUrl = \Illuminate\Support\Facades\Route::has('reports.export') ? route('reports.export', $exportParams) : null;
@@ -511,7 +525,6 @@ html.rp-lock{overflow:hidden}
         : (\Illuminate\Support\Facades\Route::has('pdf.report') ? route('pdf.report', $exportParams) : null);
     $pdfSupportsType = \Illuminate\Support\Facades\Route::has('reports.pdf');
 
-    // Bagian sebaran hanya tampil saat "Semua keikutsertaan" dipilih.
     $showFrequency = $isAll && $frequencyRecap->isNotEmpty();
     $frequencyTotal = (int) $frequencyRecap->sum(fn ($r) => (int) data_get($r, 'total_participants', 0));
 
@@ -540,28 +553,30 @@ html.rp-lock{overflow:hidden}
 
     $districtGroups = $districtFundingRecap->groupBy('district');
 
-    // Urutan wilayah: berdasarkan jumlah peserta (sama dengan Excel).
     $districtBlocks = $districtFundingTotals
         ->sortByDesc(fn ($row) => (int) $row->total_participants)
         ->values();
+
+    /* Nilai "Tidak disebutkan" / "Belum diisi" pada rekap dikirim sebagai "-" (artinya kosong) ke filter rincian. */
+    $emptyKey = fn ($name) => in_array($name, ['Tidak disebutkan', 'Belum diisi'], true) ? '-' : $name;
 
     // Ringkasan filter aktif untuk dialog ekspor.
     $exportFilterText = collect([
         'Tahun ' . $year,
         $categoryLabel ? 'Kategori ' . $categoryLabel : 'Semua kategori',
+        $trainingProvinceFilter !== '' ? 'Provinsi pelatihan ' . $trainingProvinceFilter : null,
+        $trainingDistrictFilter !== '' ? 'Kab/Kota pelatihan ' . $trainingDistrictFilter : null,
+        $trainingFormFilter !== '' ? 'Bentuk ' . $trainingFormFilter : null,
+        $trainingInstitutionFilter !== '' ? 'Instansi pelatihan ' . $trainingInstitutionFilter : null,
         $minimumLabel,
-        $provinceFilter !== '' ? $provinceFilter : null,
-        $districtFilter !== '' ? $districtFilter : null,
-        $institutionFilter !== '' ? $institutionFilter : null,
+        $provinceFilter !== '' ? 'Provinsi asal ' . $provinceFilter : null,
+        $districtFilter !== '' ? 'Kab/Kota asal ' . $districtFilter : null,
+        $institutionFilter !== '' ? 'Instansi peserta ' . $institutionFilter : null,
         $search !== '' ? 'Kata kunci "' . $search . '"' : null,
     ])->filter()->implode(' · ');
 
-    $filtersActive = !$isAll || $provinceFilter !== '' || $districtFilter !== '' || $institutionFilter !== '' || $search !== '';
-
     /* ------------------------------------------------------------------
-       RINGKASAN EKSEKUTIF
-       Semua kalimat di bawah disusun OTOMATIS dari data laporan di atas.
-       Tidak ada angka atau kesimpulan karangan.
+       RINGKASAN EKSEKUTIF (disusun otomatis dari data laporan)
     ------------------------------------------------------------------ */
     $fundingTop = $fundingRecap->sortByDesc(fn ($r) => (int) data_get($r, 'total_trainings', 0))->first();
     $fundingTopShare = $fundingTop ? (int) round(((int) data_get($fundingTop, 'total_trainings', 0) / $fundingSum) * 100) : 0;
@@ -573,12 +588,15 @@ html.rp-lock{overflow:hidden}
         ->sortByDesc(fn ($c) => (int) data_get($c, 'total_trainings', 0))
         ->first();
     $uncategorized = $categoryRecap->first(fn ($c) => blank(data_get($c, 'category_id')));
+    $provinceTop = $trainingProvinceRecap->first(fn ($r) => $r->name !== 'Tidak disebutkan');
+    $formTop = $trainingFormRecap->first(fn ($r) => $r->name !== 'Belum diisi');
+    $formEmpty = $trainingFormRecap->first(fn ($r) => $r->name === 'Belum diisi');
+    $provinceEmpty = $trainingProvinceRecap->first(fn ($r) => $r->name === 'Tidak disebutkan');
 
     $repeatParticipants = (int) $frequencyRecap
         ->filter(fn ($r) => (int) data_get($r, 'times', 0) >= 2)
         ->sum(fn ($r) => (int) data_get($r, 'total_participants', 0));
 
-    // Teks "N kali keikutsertaan" dihapus dari ringkasan.
     $conclusion = $totalTrainings > 0
         ? 'Sesuai filter yang dipilih, tahun ' . $year . ($categoryLabel ? ' (kategori ' . $categoryLabel . ')' : '') . ' tercatat ' . $formatNumber($totalTrainings)
             . ' kegiatan pelatihan yang diikuti ' . $formatNumber($totalTrainedParticipants)
@@ -592,6 +610,12 @@ html.rp-lock{overflow:hidden}
     if ($totalTrainings > 0) {
         $achievements[] = $formatNumber($totalTrainings) . ' kegiatan pelatihan terlaksana dan diikuti ' . $formatNumber($totalTrainedParticipants) . ' peserta.';
     }
+    if ($provinceTop) {
+        $achievements[] = 'Provinsi pelatihan terbanyak: ' . $provinceTop->name . ' (' . $formatNumber($provinceTop->total_trainings) . ' kegiatan, ' . $formatNumber($provinceTop->total_participants) . ' peserta).';
+    }
+    if ($formTop) {
+        $achievements[] = 'Bentuk pelatihan terbanyak: ' . $formTop->name . ' (' . $formatNumber($formTop->total_trainings) . ' kegiatan).';
+    }
     if ($fundingTop) {
         $achievements[] = 'Sumber dana terbesar: ' . data_get($fundingTop, 'funding_source') . ' (' . $formatNumber(data_get($fundingTop, 'total_trainings')) . ' kegiatan, ' . $fundingTopShare . '%).';
     }
@@ -602,7 +626,7 @@ html.rp-lock{overflow:hidden}
         $achievements[] = 'Profesi dengan peserta terbanyak: ' . data_get($professionTop, 'name') . ' (' . $formatNumber(data_get($professionTop, 'total')) . ' peserta).';
     }
     if ($districtTop) {
-        $achievements[] = 'Kabupaten/kota dengan peserta terbanyak: ' . $districtTop->district . ' (' . $formatNumber($districtTop->total_participants) . ' peserta).';
+        $achievements[] = 'Kabupaten/kota asal dengan peserta terbanyak: ' . $districtTop->district . ' (' . $formatNumber($districtTop->total_participants) . ' peserta).';
     }
     if ($categoryTop) {
         $achievements[] = 'Kategori pelatihan terbanyak: ' . data_get($categoryTop, 'category_name') . ' (' . $formatNumber(data_get($categoryTop, 'total_trainings')) . ' kegiatan).';
@@ -617,6 +641,12 @@ html.rp-lock{overflow:hidden}
     }
     if ($uncategorized && (int) data_get($uncategorized, 'total_trainings', 0) > 0) {
         $attention[] = $formatNumber(data_get($uncategorized, 'total_trainings')) . ' kegiatan belum memiliki kategori pelatihan.';
+    }
+    if ($formEmpty && (int) $formEmpty->total_trainings > 0) {
+        $attention[] = $formatNumber($formEmpty->total_trainings) . ' kegiatan belum memiliki bentuk pelatihan (Kerja Sama atau Mandiri).';
+    }
+    if ($provinceEmpty && (int) $provinceEmpty->total_trainings > 0) {
+        $attention[] = $formatNumber($provinceEmpty->total_trainings) . ' kegiatan belum memiliki provinsi pelatihan.';
     }
     if ($fundingRecap->count() > 1 && $fundingTopShare >= 50) {
         $attention[] = 'Kegiatan banyak bertumpu pada satu sumber dana: ' . data_get($fundingTop, 'funding_source') . ' (' . $fundingTopShare . '%).';
@@ -642,8 +672,6 @@ html.rp-lock{overflow:hidden}
             </div>
 
             <div class="rp-head-actions">
-                {{-- Tautan tetap berfungsi tanpa JavaScript (mengunduh ekspor lengkap).
-                     Dengan JavaScript, klik membuka dialog pilihan jenis ekspor. --}}
                 @if ($excelUrl)
                     <a href="{{ $excelUrl }}" class="rp-btn rp-btn-light"
                        data-export="excel" data-export-label="Excel" data-export-type-support="1"
@@ -664,10 +692,11 @@ html.rp-lock{overflow:hidden}
             </div>
         </header>
 
-        {{-- FILTER: selalu tampil, tidak disembunyikan.
-             Wajib: Tahun. Opsional: Kategori (default Semua Kategori), Provinsi, Kab/Kota, Instansi, Keikutsertaan, Cari.
-             Keterikatan: Tahun > Kategori > Provinsi > Kab/Kota > Instansi (boleh berhenti di mana saja).
-             Instansi baru muncul setelah Kab/Kota dipilih. --}}
+        {{-- FILTER: selalu tampil.
+             Wajib: Tahun.
+             DATA PELATIHAN: Kategori > Provinsi Pelatihan > Kab/Kota Pelatihan > Bentuk > Instansi Pelatihan.
+             DATA PESERTA  : Provinsi Asal > Kab/Kota Asal > Instansi Peserta (muncul setelah kab/kota dipilih).
+             Boleh berhenti di mana saja; pilihan yang tidak valid dikosongkan otomatis. --}}
         <section class="rp-filterbox" id="filter" aria-labelledby="rpFilterTitle">
             <div class="rp-fb-head">
                 <h2 class="rp-fb-title" id="rpFilterTitle">
@@ -677,15 +706,15 @@ html.rp-lock{overflow:hidden}
 
                 <span class="rp-fb-chips" aria-label="Filter yang sedang aktif">
                     <span class="rp-chip">Tahun {{ $year }}</span>
-                    @if ($categoryLabel)
-                        <span class="rp-chip">{{ $categoryLabel }}</span>
-                    @else
-                        <span class="rp-chip">Semua Kategori</span>
-                    @endif
+                    <span class="rp-chip">{{ $categoryLabel ?: 'Semua Kategori' }}</span>
+                    @if ($trainingProvinceFilter !== '') <span class="rp-chip">Prov. pelatihan: {{ $trainingProvinceFilter }}</span> @endif
+                    @if ($trainingDistrictFilter !== '') <span class="rp-chip">Kab/Kota pelatihan: {{ $trainingDistrictFilter }}</span> @endif
+                    @if ($trainingFormFilter !== '') <span class="rp-chip">Bentuk: {{ $trainingFormFilter }}</span> @endif
+                    @if ($trainingInstitutionFilter !== '') <span class="rp-chip">Instansi pelatihan: {{ $short($trainingInstitutionFilter, 40) }}</span> @endif
                     <span class="rp-chip">{{ $minimumLabel }}</span>
-                    @if ($provinceFilter !== '') <span class="rp-chip">{{ $provinceFilter }}</span> @endif
-                    @if ($districtFilter !== '') <span class="rp-chip">{{ $districtFilter }}</span> @endif
-                    @if ($institutionFilter !== '') <span class="rp-chip">{{ $institutionFilter }}</span> @endif
+                    @if ($provinceFilter !== '') <span class="rp-chip">Prov. asal: {{ $provinceFilter }}</span> @endif
+                    @if ($districtFilter !== '') <span class="rp-chip">Kab/Kota asal: {{ $districtFilter }}</span> @endif
+                    @if ($institutionFilter !== '') <span class="rp-chip">Instansi peserta: {{ $short($institutionFilter, 40) }}</span> @endif
                     @if ($search !== '') <span class="rp-chip">Kata kunci: {{ $search }}</span> @endif
                 </span>
             </div>
@@ -693,6 +722,9 @@ html.rp-lock{overflow:hidden}
             <div class="rp-filter">
                 <form method="GET" action="{{ route('reports.index') }}" data-keep-scroll>
                     <div class="rp-filter-grid">
+
+                        {{-- PERIODE --}}
+                        <h3 class="rp-fgroup">Periode dan kategori</h3>
 
                         <div class="rp-field">
                             <label for="year">Tahun Pelatihan <span aria-hidden="true">*</span></label>
@@ -707,7 +739,7 @@ html.rp-lock{overflow:hidden}
 
                         <div class="rp-field">
                             <label for="category">Kategori Pelatihan</label>
-                            <select id="category" name="category_id" data-cascade data-resets="province,district,institution" @disabled($categories->isEmpty())>
+                            <select id="category" name="category_id" data-cascade data-resets="training_province,training_district,training_institution" @disabled($categories->isEmpty())>
                                 <option value="all" @selected($categoryFilter === '')>Semua Kategori</option>
                                 @foreach ($categories as $item)
                                     <option value="{{ $item->id }}" @selected((string) $item->id === $categoryFilter)>{{ $item->name }}</option>
@@ -715,32 +747,78 @@ html.rp-lock{overflow:hidden}
                             </select>
                         </div>
 
+                        {{-- DATA PELATIHAN --}}
+                        <h3 class="rp-fgroup">Data pelatihan <small>provinsi mengikat kabupaten/kota</small></h3>
+
                         <div class="rp-field">
-                            <label for="province">Provinsi</label>
+                            <label for="training_province">Provinsi Pelatihan</label>
+                            <select id="training_province" name="training_province" data-cascade data-resets="training_district,training_institution">
+                                <option value="">Semua Provinsi Pelatihan</option>
+                                @foreach ($trainingProvinces as $item)
+                                    <option value="{{ $item }}" title="{{ $item }}" @selected($trainingProvinceFilter === (string) $item)>{{ $short($item) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="rp-field">
+                            <label for="training_district">Kabupaten/Kota Pelatihan</label>
+                            <select id="training_district" name="training_district" data-cascade data-resets="training_institution">
+                                <option value="">Semua Kabupaten/Kota Pelatihan</option>
+                                @foreach ($trainingDistricts as $item)
+                                    <option value="{{ $item }}" title="{{ $item }}" @selected($trainingDistrictFilter === (string) $item)>{{ $short($item) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="rp-field">
+                            <label for="training_form">Bentuk Pelatihan</label>
+                            <select id="training_form" name="training_form" data-cascade data-resets="training_institution">
+                                <option value="">Semua Bentuk Pelatihan</option>
+                                @foreach ($trainingForms as $item)
+                                    <option value="{{ $item }}" @selected($trainingFormFilter === (string) $item)>{{ $item }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="rp-field">
+                            <label for="training_institution">Instansi Pelatihan</label>
+                            <select id="training_institution" name="training_institution">
+                                <option value="">Semua Instansi Pelatihan</option>
+                                @foreach ($trainingInstitutions as $item)
+                                    <option value="{{ $item }}" title="{{ $item }}" @selected($trainingInstitutionFilter === (string) $item)>{{ $short($item) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- DATA PESERTA --}}
+                        <h3 class="rp-fgroup">Data peserta <small>asal peserta</small></h3>
+
+                        <div class="rp-field">
+                            <label for="province">Provinsi Asal Peserta</label>
                             <select id="province" name="province" data-cascade data-resets="district,institution">
-                                <option value="">Semua Provinsi</option>
+                                <option value="">Semua Provinsi Asal</option>
                                 @foreach ($provinces as $item)
-                                    <option value="{{ $item }}" @selected($provinceFilter === (string) $item)>{{ $item }}</option>
+                                    <option value="{{ $item }}" title="{{ $item }}" @selected($provinceFilter === (string) $item)>{{ $short($item) }}</option>
                                 @endforeach
                             </select>
                         </div>
 
                         <div class="rp-field">
-                            <label for="district">Kabupaten/Kota</label>
+                            <label for="district">Kabupaten/Kota Asal</label>
                             <select id="district" name="district" data-cascade data-resets="institution">
-                                <option value="">Semua Kabupaten/Kota</option>
+                                <option value="">Semua Kabupaten/Kota Asal</option>
                                 @foreach ($districts as $item)
-                                    <option value="{{ $item }}" @selected($districtFilter === (string) $item)>{{ $item }}</option>
+                                    <option value="{{ $item }}" title="{{ $item }}" @selected($districtFilter === (string) $item)>{{ $short($item) }}</option>
                                 @endforeach
                             </select>
                         </div>
 
                         <div class="rp-field">
-                            <label for="institution">Instansi / Unit Kerja</label>
+                            <label for="institution">Instansi / Unit Kerja Peserta</label>
                             <select id="institution" name="institution" @disabled($districtFilter === '')>
-                                <option value="">{{ $districtFilter === '' ? 'Pilih kab/kota dulu' : 'Semua Instansi' }}</option>
+                                <option value="">{{ $districtFilter === '' ? 'Pilih kab/kota asal dulu' : 'Semua Instansi' }}</option>
                                 @foreach ($institutions as $item)
-                                    <option value="{{ $item }}" @selected($institutionFilter === (string) $item)>{{ $item }}</option>
+                                    <option value="{{ $item }}" title="{{ $item }}" @selected($institutionFilter === (string) $item)>{{ $short($item) }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -857,8 +935,9 @@ html.rp-lock{overflow:hidden}
             <a href="#komposisi">Komposisi</a>
             <a href="#sumber-dana">Sumber Dana</a>
             <a href="#pelatihan">Pelatihan</a>
+            <a href="#lokasi-pelatihan">Lokasi &amp; Bentuk</a>
             <a href="#kategori">Kategori</a>
-            <a href="#wilayah-dana">Wilayah</a>
+            <a href="#wilayah-dana">Wilayah Asal</a>
             <a href="#peserta">Peserta</a>
         </nav>
     </div>
@@ -906,7 +985,7 @@ html.rp-lock{overflow:hidden}
     @endif
 
     {{-- ============================================================
-         3. KOMPOSISI PESERTA: jenis kelamin + profesi
+         3. KOMPOSISI PESERTA
          ============================================================ --}}
     <section class="rp-section rp-reveal" id="komposisi" aria-labelledby="rp-sum-title">
         <div class="rp-section-head">
@@ -1114,7 +1193,144 @@ html.rp-lock{overflow:hidden}
     </section>
 
     {{-- ============================================================
-         6. KATEGORI
+         6. LOKASI, BENTUK, DAN INSTANSI PELATIHAN
+         ============================================================ --}}
+    <section class="rp-section rp-reveal" id="lokasi-pelatihan" aria-labelledby="rp-loc-title">
+        <div class="rp-section-head">
+            <h2 id="rp-loc-title">Di mana dan bagaimana pelatihan diselenggarakan?</h2>
+            <p>Sebaran kegiatan dan peserta berdasarkan bentuk pelatihan, provinsi tempat pelatihan, dan instansi pelatihan tahun {{ $year }}.</p>
+        </div>
+
+        {{-- BENTUK PELATIHAN --}}
+        @if ($trainingFormRecap->isEmpty())
+            <div class="rp-panel"><div class="rp-panel-body"><div class="rp-panel-empty">Belum ada data bentuk pelatihan pada tahun {{ $year }}.</div></div></div>
+        @else
+            <div class="rp-funds">
+                @foreach ($trainingFormRecap as $index => $form)
+                    @php
+                        $formShare = round(((int) $form->total_trainings / $formSum) * 100);
+                        $formLabel = 'Bentuk pelatihan: ' . $form->name;
+                    @endphp
+
+                    <article class="rp-fund {{ $index === 0 && $trainingFormRecap->count() > 1 ? 'lead' : '' }}">
+                        <div class="rp-fund-top">
+                            <span class="rp-fund-ico" aria-hidden="true">
+                                <svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                            </span>
+                            <h3>{{ $form->name }}</h3>
+                            @if ($index === 0 && $trainingFormRecap->count() > 1)
+                                <span class="rp-fund-badge">Terbanyak</span>
+                            @endif
+                        </div>
+
+                        <div class="rp-fund-stats">
+                            <div class="rp-stat"><span>Kegiatan</span>{{ $count($form->total_trainings, '', 'lg') }}</div>
+                            <div class="rp-stat"><span>Peserta</span>{{ $count($form->total_participants, '', 'lg') }}</div>
+                        </div>
+
+                        <div class="rp-fund-foot">
+                            <div class="rp-fund-bar" aria-hidden="true">
+                                <i style="width:{{ max(3, round(((int) $form->total_trainings / $formMax) * 100)) }}%"></i>
+                            </div>
+                            <div class="rp-fund-meta">
+                                <p class="rp-fund-share">{{ $formShare }}% dari seluruh kegiatan</p>
+                                {{ $detailBtn(['tabs' => 1, 'view' => 'trainings', 'training_form' => $emptyKey($form->name), 'label' => $formLabel]) }}
+                            </div>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+
+        <div class="rp-split even" style="margin-top:18px">
+
+            {{-- PROVINSI PELATIHAN --}}
+            <div class="rp-panel">
+                <div class="rp-panel-top">
+                    <h3>Provinsi tempat pelatihan</h3>
+                    <span class="rp-count pill"><b>{{ $formatNumber($trainingProvinceRecap->count()) }}</b><small>provinsi</small></span>
+                </div>
+
+                <div class="rp-table-wrap cards">
+                    <table class="rp-table" style="min-width:520px">
+                        <caption class="rp-sr">Rekap kegiatan per provinsi pelatihan tahun {{ $year }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">No.</th>
+                                <th scope="col">Provinsi Pelatihan</th>
+                                <th scope="col" class="c">Kegiatan</th>
+                                <th scope="col" class="c">Peserta</th>
+                                <th scope="col" class="c">Rincian</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rpProvBody" data-paginate="8" data-items="tr[data-row]" data-pager-after="closest:.rp-table-wrap">
+                            @forelse ($trainingProvinceRecap as $index => $prov)
+                                <tr data-row>
+                                    <td class="rp-number" data-label="No.">{{ $index + 1 }}</td>
+                                    <td class="rp-participant" data-label="Provinsi">{{ $prov->name }}</td>
+                                    <td class="c" data-label="Kegiatan">{{ $count($prov->total_trainings) }}</td>
+                                    <td class="c" data-label="Peserta">{{ $count($prov->total_participants) }}</td>
+                                    <td class="c" data-label="Rincian">
+                                        {{ $detailBtn(['tabs' => 1, 'view' => 'trainings', 'training_province' => $emptyKey($prov->name), 'label' => 'Provinsi pelatihan: ' . $prov->name]) }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="rp-empty">Belum ada data provinsi pelatihan pada tahun {{ $year }}.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {{-- INSTANSI PELATIHAN --}}
+            <div class="rp-panel">
+                <div class="rp-panel-top">
+                    <h3>Instansi pelatihan</h3>
+                    <input type="search" class="rp-mini-search" placeholder="Cari instansi pelatihan"
+                           aria-label="Cari instansi pelatihan"
+                           data-filter-target="#rpInstBody" data-filter-items="tr[data-row]">
+                </div>
+
+                <div class="rp-table-wrap cards">
+                    <table class="rp-table" style="min-width:560px">
+                        <caption class="rp-sr">Rekap kegiatan per instansi pelatihan tahun {{ $year }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">No.</th>
+                                <th scope="col">Instansi Pelatihan</th>
+                                <th scope="col" class="c">Kegiatan</th>
+                                <th scope="col" class="c">Peserta</th>
+                                <th scope="col" class="c">Rincian</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rpInstBody" data-paginate="8" data-items="tr[data-row]" data-pager-after="closest:.rp-table-wrap">
+                            @forelse ($trainingInstitutionRecap as $index => $inst)
+                                <tr data-row data-search="{{ mb_strtolower($inst->name) }}">
+                                    <td class="rp-number" data-label="No.">{{ $index + 1 }}</td>
+                                    <td class="rp-participant" data-label="Instansi">{{ $inst->name }}</td>
+                                    <td class="c" data-label="Kegiatan">{{ $count($inst->total_trainings) }}</td>
+                                    <td class="c" data-label="Peserta">{{ $count($inst->total_participants) }}</td>
+                                    <td class="c" data-label="Rincian">
+                                        {{ $detailBtn(['tabs' => 1, 'view' => 'trainings', 'training_institution' => $emptyKey($inst->name), 'label' => 'Instansi pelatihan: ' . $inst->name]) }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="rp-empty">Belum ada data instansi pelatihan pada tahun {{ $year }}.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    {{-- ============================================================
+         7. KATEGORI
          ============================================================ --}}
     <section class="rp-section rp-reveal" id="kategori" aria-labelledby="rp-cat-title">
         <div class="rp-section-head">
@@ -1168,17 +1384,17 @@ html.rp-lock{overflow:hidden}
     </section>
 
     {{-- ============================================================
-         7. WILAYAH x SUMBER DANA
+         8. WILAYAH ASAL PESERTA x SUMBER DANA
          ============================================================ --}}
     <section class="rp-section rp-reveal" id="wilayah-dana" aria-labelledby="rp-dfund-title">
         <div class="rp-section-head">
-            <h2 id="rp-dfund-title">Sebaran per kabupaten/kota</h2>
-            <p>Setiap kabupaten/kota menampilkan jumlah kegiatan dan peserta untuk tiap sumber dana.</p>
+            <h2 id="rp-dfund-title">Sebaran peserta per kabupaten/kota asal</h2>
+            <p>Setiap kabupaten/kota asal peserta menampilkan jumlah kegiatan dan peserta untuk tiap sumber dana.</p>
         </div>
 
         <div class="rp-panel">
             <div class="rp-dist-tools">
-                <h3>Peserta per kabupaten/kota</h3>
+                <h3>Peserta per kabupaten/kota asal</h3>
                 <input type="search" class="rp-mini-search" placeholder="Cari kabupaten/kota"
                        aria-label="Cari kabupaten/kota"
                        data-filter-target="#rpDistList" data-filter-items=".rp-dist">
@@ -1191,7 +1407,7 @@ html.rp-lock{overflow:hidden}
                     @foreach ($districtBlocks as $block)
                         @php
                             $distName = $block->district;
-                            $distLabel = 'Kab/Kota: ' . $distName;
+                            $distLabel = 'Kab/Kota asal: ' . $distName;
                             $lines = $districtGroups->get($distName, collect());
                         @endphp
 
@@ -1228,7 +1444,7 @@ html.rp-lock{overflow:hidden}
     </section>
 
     {{-- ============================================================
-         8. DAFTAR PESERTA (kolom Keikutsertaan tetap dipertahankan)
+         9. DAFTAR PESERTA
          ============================================================ --}}
     <section class="rp-section rp-reveal" id="peserta" aria-labelledby="rp-freq-title">
         <div class="rp-section-head">
@@ -1252,7 +1468,7 @@ html.rp-lock{overflow:hidden}
             <p class="rp-note">Satu peserta bisa mengikuti beberapa kegiatan, tetapi hanya dihitung satu kali pada jumlah peserta.</p>
 
             <div class="rp-table-wrap cards">
-                <table class="rp-table" style="min-width:1000px">
+                <table class="rp-table" style="min-width:1100px">
                     <caption class="rp-sr">Data peserta dan jumlah keikutsertaan pelatihan tahun {{ $year }}</caption>
 
                     <thead>
@@ -1261,7 +1477,8 @@ html.rp-lock{overflow:hidden}
                             <th scope="col">Nama Peserta</th>
                             <th scope="col">NIK</th>
                             <th scope="col">Instansi</th>
-                            <th scope="col">Kabupaten/Kota</th>
+                            <th scope="col">Kabupaten/Kota Asal</th>
+                            <th scope="col">Provinsi Asal</th>
                             <th scope="col" class="c">Keikutsertaan</th>
                             <th scope="col" class="c">Rincian</th>
                         </tr>
@@ -1274,7 +1491,8 @@ html.rp-lock{overflow:hidden}
                                 <td class="rp-participant" data-label="Nama Peserta">{{ $participant->name }}</td>
                                 <td class="rp-nik" data-label="NIK">{{ $participant->nik }}</td>
                                 <td data-label="Instansi">{{ $participant->institution }}</td>
-                                <td data-label="Kabupaten/Kota">{{ $participant->district }}</td>
+                                <td data-label="Kab/Kota Asal">{{ $participant->district }}</td>
+                                <td data-label="Provinsi Asal">{{ $participant->province }}</td>
                                 <td class="c" data-label="Keikutsertaan">{{ $count($participant->participations_count, 'kali') }}</td>
                                 <td class="c" data-label="Rincian">
                                     {{ $detailBtn(['view' => 'participant', 'participant_id' => $participant->id, 'label' => $participant->name ?: 'Peserta'], 'Lihat') }}
@@ -1282,7 +1500,7 @@ html.rp-lock{overflow:hidden}
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="rp-empty">
+                                <td colspan="8" class="rp-empty">
                                     <strong>Tidak ada data peserta</strong>
                                     Belum ada peserta yang memenuhi filter pada tahun {{ $year }}.
 
@@ -1302,7 +1520,7 @@ html.rp-lock{overflow:hidden}
         </div>
     </section>
 
-    {{-- PANEL RINCIAN (dipindah ke <body> oleh script agar menempel ke layar) --}}
+    {{-- PANEL RINCIAN (dipindah ke <body> oleh script) --}}
     <div class="rp-drawer" id="rpDrawer" hidden>
         <div class="rp-drawer-backdrop" data-close></div>
 
@@ -1370,7 +1588,7 @@ html.rp-lock{overflow:hidden}
                             <span class="rp-opt-radio" aria-hidden="true"></span>
                             <span class="rp-opt-text">
                                 <strong>Laporan Ringkasan</strong>
-                                <span>Hanya berisi statistik dan rekapitulasi, termasuk jumlah peserta berdasarkan frekuensi keikutsertaan.</span>
+                                <span>Hanya berisi statistik dan rekapitulasi, termasuk rekap provinsi, bentuk, dan instansi pelatihan serta jumlah peserta berdasarkan frekuensi keikutsertaan.</span>
                                 <span class="rp-opt-tag safe">Tidak menampilkan identitas peserta satu per satu</span>
                             </span>
                         </label>
@@ -1380,7 +1598,7 @@ html.rp-lock{overflow:hidden}
                             <span class="rp-opt-radio" aria-hidden="true"></span>
                             <span class="rp-opt-text">
                                 <strong>Laporan Lengkap</strong>
-                                <span>Berisi seluruh informasi laporan, termasuk daftar kegiatan dan rincian data setiap peserta (nama, NIK, instansi, jumlah keikutsertaan).</span>
+                                <span>Berisi seluruh informasi laporan, termasuk daftar kegiatan (bentuk, instansi, provinsi, dan kabupaten/kota pelatihan) dan rincian data setiap peserta.</span>
                                 <span class="rp-opt-tag">Memuat data pribadi peserta</span>
                             </span>
                         </label>
@@ -1450,7 +1668,8 @@ html.rp-lock{overflow:hidden}
     });
 
     /* ---------- FILTER BERTINGKAT ----------
-       Tahun > Kategori > Provinsi > Kab/Kota > Instansi.
+       Data pelatihan : Kategori > Provinsi > Kab/Kota > Bentuk > Instansi.
+       Data peserta   : Provinsi asal > Kab/Kota asal > Instansi peserta.
        Ubah filter induk -> anak dikosongkan -> form dikirim ulang
        agar opsi anak mengikuti pilihan induk. */
     page.querySelectorAll('select[data-cascade]').forEach(function (select) {
@@ -1474,7 +1693,7 @@ html.rp-lock{overflow:hidden}
         });
     });
 
-    /* ---------- PAGINATION LOKAL (mendukung pencarian & isi penuh) ---------- */
+    /* ---------- PAGINATION LOKAL ---------- */
     document.querySelectorAll('[data-paginate]').forEach(function (box) {
         var per = parseInt(box.getAttribute('data-paginate'), 10) || 8;
         var selector = box.getAttribute('data-items');
@@ -1699,10 +1918,12 @@ html.rp-lock{overflow:hidden}
     var btnBack = document.getElementById('rpDrawerBack');
     var tabButtons = Array.prototype.slice.call(elTabs.querySelectorAll('button[data-tab]'));
 
-    // "all" = tanpa pembatasan, jadi bukan filter aktif.
-    // Tahun dan kategori selalu terisi (wajib), jadi tidak dihitung sebagai filter tambahan.
+    // Tahun wajib dan kategori "all" bukan filter tambahan.
     var hasMinimum = base.minimum !== undefined && base.minimum !== null && base.minimum !== '' && base.minimum !== 'all';
-    var filtersActive = !!(base.search || base.province || base.district || base.institution || hasMinimum);
+    var filtersActive = !!(
+        base.search || base.province || base.district || base.institution || hasMinimum ||
+        base.training_province || base.training_district || base.training_form || base.training_institution
+    );
     var stack = [];
     var cache = {};
     var token = 0;
@@ -1725,7 +1946,6 @@ html.rp-lock{overflow:hidden}
         return node;
     }
 
-    // Label/keterangan yang menyangkut keikutsertaan
     function isParticipation(label) {
         return /ikut\s*serta|keikutsertaan/i.test(String(label || ''));
     }
@@ -1874,7 +2094,7 @@ html.rp-lock{overflow:hidden}
     function trainingItem(r, showCount) {
         var b = el('button', 'rp-li');
         b.type = 'button';
-        b.setAttribute('data-q', [r.name, r.funding_source, r.category].join(' ').toLowerCase());
+        b.setAttribute('data-q', [r.name, r.funding_source, r.category, r.training_form, r.institution, r.training_province, r.training_district].join(' ').toLowerCase());
 
         var d = toDate(r.start_date);
         var dateBox = el('span', 'rp-li-date');
@@ -1889,11 +2109,21 @@ html.rp-lock{overflow:hidden}
         main.appendChild(el('strong', '', r.name));
 
         var meta = el('span', 'rp-li-meta');
+        if (r.training_form) meta.appendChild(el('span', 'rp-tag form', r.training_form));
         if (r.funding_source) meta.appendChild(el('span', 'rp-tag', r.funding_source));
         if (r.category) meta.appendChild(el('span', 'rp-tag alt', r.category));
         var range = dateRange(r.start_date, r.end_date);
         if (range) meta.appendChild(el('span', '', range));
         main.appendChild(meta);
+
+        // Lokasi dan instansi pelatihan
+        var place = [r.training_district, r.training_province].filter(Boolean).join(', ');
+        if (place || r.institution) {
+            var meta2 = el('span', 'rp-li-meta');
+            if (place) meta2.appendChild(el('span', '', place));
+            if (r.institution) meta2.appendChild(el('span', '', r.institution));
+            main.appendChild(meta2);
+        }
 
         b.appendChild(dateBox);
         b.appendChild(main);
@@ -1920,7 +2150,7 @@ html.rp-lock{overflow:hidden}
     function participantItem(r) {
         var b = el('button', 'rp-li');
         b.type = 'button';
-        b.setAttribute('data-q', [r.name, r.nik, r.nip, r.institution, r.district, r.profession].join(' ').toLowerCase());
+        b.setAttribute('data-q', [r.name, r.nik, r.nip, r.institution, r.district, r.province, r.profession].join(' ').toLowerCase());
 
         b.appendChild(el('span', 'rp-li-avatar', (r.name || '?').charAt(0)));
 
@@ -1931,7 +2161,8 @@ html.rp-lock{overflow:hidden}
         if (r.nik) meta.appendChild(el('span', '', 'NIK ' + r.nik));
         if (r.profession) meta.appendChild(el('span', 'rp-tag alt', r.profession));
         if (r.institution) meta.appendChild(el('span', '', r.institution));
-        if (r.district) meta.appendChild(el('span', '', r.district));
+        var origin = [r.district, r.province].filter(Boolean).join(', ');
+        if (origin) meta.appendChild(el('span', '', origin));
         main.appendChild(meta);
         b.appendChild(main);
 
@@ -1953,7 +2184,6 @@ html.rp-lock{overflow:hidden}
         var data = entry.data;
         setHeader(KICKERS[data.view] || 'Rincian', data.title, data.subtitle, entry);
 
-        // Keikutsertaan disembunyikan di semua rincian, kecuali rincian satu peserta.
         var hideTimes = data.view !== 'participant';
 
         var summaryItems = (data.summary || []).filter(function (item) {
@@ -1973,7 +2203,7 @@ html.rp-lock{overflow:hidden}
         elBody.textContent = '';
         elBody.scrollTop = 0;
 
-        // Keterangan yang kosong tidak ditampilkan (tanpa tanda "-").
+        // Keterangan yang kosong tidak ditampilkan.
         var infoItems = (data.info || []).filter(function (item) {
             return item.value && !(hideTimes && isParticipation(item.label));
         });
@@ -2102,8 +2332,6 @@ html.rp-lock{overflow:hidden}
 
 /* ======================================================================
    DIALOG PILIHAN JENIS EKSPOR
-   Tombol unduh membuka dialog; tautan unduhan dibangun dari URL ekspor
-   (yang sudah memuat filter aktif) + type=...
    ====================================================================== */
 (function () {
     var root = document.getElementById('reportPage');
@@ -2155,8 +2383,6 @@ html.rp-lock{overflow:hidden}
         supportsType = trigger.getAttribute('data-export-type-support') !== '0';
         kicker.textContent = 'Unduh ' + format;
 
-        // Jika route PDF lama tidak mengenal "type", paksa pilihan lengkap
-        // agar hasil unduhan tidak menyesatkan.
         var inputs = modal.querySelectorAll('input[name="rpExportType"]');
         Array.prototype.forEach.call(inputs, function (input) {
             input.disabled = !supportsType && input.value === 'summary';
@@ -2205,7 +2431,6 @@ html.rp-lock{overflow:hidden}
         if (ev.target.closest('[data-export-close]')) closeModal();
     });
 
-    // Setelah unduhan dimulai, tutup dialog (halaman tidak berpindah karena file diunduh).
     go.addEventListener('click', function () {
         setTimeout(closeModal, 400);
     });
@@ -2254,11 +2479,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var total = male + female;
     if (total <= 0) return;
 
-    // Warna sama dengan dashboard admin & publik, Excel, dan PDF:
-    // laki-laki biru, perempuan merah
     var genderColors = @json([$genderMaleColor, $genderFemaleColor]);
 
-    // Persentase di dalam irisan
     var percentLabel = {
         id: 'percentLabel',
         afterDatasetsDraw: function (chart) {

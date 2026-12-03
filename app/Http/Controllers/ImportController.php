@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Imports\TrainingImport;
-use App\Models\Training;
+use App\Models\District;
 use App\Models\FundingSource;
 use App\Models\Province;
 use App\Models\TrainingCategory;
@@ -14,22 +14,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Throwable;
 
-/**
- * Import Excel ARTA.
- *
- * Alur:
- *   1. index()   : halaman form (tanpa dropdown Kabupaten/Kota).
- *   2. preview() : file disimpan sementara, dibaca, divalidasi, lalu ditampilkan
- *                  sebagai pratinjau. TIDAK ada data yang disimpan ke database.
- *   3. store()   : setelah pengguna mengonfirmasi, file sementara dibaca ulang
- *                  dan baris valid disimpan. Kabupaten/Kota diambil dari
- *                  setiap baris Excel.
- *   4. cancel()  : membuang file sementara.
- */
 class ImportController extends Controller
 {
     private const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'csv'];
@@ -38,17 +26,23 @@ class ImportController extends Controller
 
     private const TMP_DISK = 'local';
 
-    /**
-     * Menampilkan halaman import Excel ARTA.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Halaman Import
+    |--------------------------------------------------------------------------
+    */
+
     public function index()
     {
         return view('imports.index', $this->formData());
     }
 
-    /**
-     * Langkah 1: membaca file dan menampilkan pratinjau.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Preview Excel
+    |--------------------------------------------------------------------------
+    */
+
     public function preview(Request $request)
     {
         $validated = $request->validate(
@@ -82,13 +76,18 @@ class ImportController extends Controller
         if (!$relativePath) {
             return back()
                 ->withInput($request->except('file'))
-                ->withErrors(['file' => 'File tidak dapat disimpan sementara untuk dibaca. Coba unggah kembali.']);
+                ->withErrors([
+                    'file' => 'File tidak dapat disimpan sementara. Silakan unggah kembali.',
+                ]);
         }
 
         try {
-            $meta = $this->readMetadata(
-                Storage::disk(self::TMP_DISK)->path($relativePath)
-            );
+            $absolutePath = Storage::disk(self::TMP_DISK)->path($relativePath);
+
+            /*
+             * Membaca metadata pelatihan pada baris 2-8.
+             */
+            $meta = $this->readMetadata($absolutePath);
 
             $import = $this->makeImport($meta, $validated, true);
 
@@ -104,10 +103,11 @@ class ImportController extends Controller
 
             return back()
                 ->withInput($request->except('file'))
-                ->withErrors(['file' => $e->getMessage()]);
+                ->withErrors([
+                    'file' => $e->getMessage(),
+                ]);
         }
 
-        // File tidak bisa diproses sama sekali (header / kolom Kabupaten/Kota tidak ada).
         if ($import->fatal) {
             $this->deleteTempFile($relativePath);
 
@@ -119,10 +119,13 @@ class ImportController extends Controller
 
             return back()
                 ->withInput($request->except('file'))
-                ->withErrors(['file' => $messages ?: ['File Excel tidak dapat dibaca.']]);
+                ->withErrors([
+                    'file' => $messages ?: [
+                        'File Excel tidak dapat dibaca.',
+                    ],
+                ]);
         }
 
-        // Token hanya sah untuk sesi pengguna ini.
         session()->put('import_tmp.' . $token, [
             'path' => $relativePath,
             'name' => $file->getClientOriginalName(),
@@ -131,63 +134,96 @@ class ImportController extends Controller
         $errors = $this->normalizeImportErrors($import->errors);
 
         $districtSummary = $import->districtSummary;
+
         ksort($districtSummary, SORT_NATURAL | SORT_FLAG_CASE);
 
-        $validRows = collect($import->previewRows)->where('status', 'ok')->count();
+        $validRows = collect($import->previewRows)
+            ->where('status', 'ok')
+            ->count();
 
         $request->flashExcept('file');
 
-        return view('imports.index', array_merge($this->formData(), [
-            'preview' => [
-                'token' => $token,
-                'file_name' => $file->getClientOriginalName(),
-                'training_name' => $meta['training_name'],
-                'province' => $meta['province_name'],
-                'province_id' => $meta['province_id'],
-                'training_province' => $meta['province_name'],
-                'organizer' => $meta['cooperation'],
-                'start_date' => $meta['start_date'],
-                'end_date' => $meta['end_date'],
+        return view('imports.index', array_merge(
+            $this->formData(),
+            [
+                'preview' => [
+                    'token' => $token,
+                    'file_name' => $file->getClientOriginalName(),
 
-                'total_rows' => $import->processedParticipants,
-                'valid_rows' => $validRows,
-                'invalid_rows' => $import->failedParticipants,
-                'new_rows' => $import->previewNew,
-                'update_rows' => $import->previewUpdate,
-                'empty_district_rows' => $import->emptyDistrictRows,
-                'unrecognized_districts' => $import->unrecognizedDistricts,
+                    /*
+                     * Metadata pelatihan dari Excel.
+                     * Bentuk, instansi, penyelenggara, dan
+                     * kabupaten/kota yang berisi "-" sudah
+                     * dijadikan kosong oleh readMetadata().
+                     */
+                    'training_name' => $meta['training_name'],
+                    'training_form' => $meta['training_form'],
+                    'institution' => $meta['institution'],
+                    'organizer' => $meta['organizer'],
 
-                'district_summary' => $districtSummary,
-                'rows' => $import->previewRows,
-                'errors' => $errors,
+                    'province' => $meta['province_name'],
+                    'province_id' => $meta['province_id'],
+                    'training_province' => $meta['province_name'],
 
-                // Dikirim ulang sebagai hidden input pada form konfirmasi.
-                'params' => [
-                    'angkatan' => $validated['angkatan'] ?? '',
-                    'sumber_dana' => $validated['sumber_dana'],
-                    'training_category_id' => $validated['training_category_id'] ?? '',
-                    'jpl' => $validated['jpl'] ?? '',
+                    'training_district' => $meta['training_district'],
+
+                    'start_date' => $meta['start_date'],
+                    'end_date' => $meta['end_date'],
+
+                    /*
+                     * Ringkasan data peserta.
+                     */
+                    'total_rows' => $import->processedParticipants,
+                    'valid_rows' => $validRows,
+                    'invalid_rows' => $import->failedParticipants,
+                    'new_rows' => $import->previewNew,
+                    'update_rows' => $import->previewUpdate,
+
+                    'empty_district_rows' => $import->emptyDistrictRows,
+                    'unrecognized_districts' => $import->unrecognizedDistricts,
+
+                    'district_summary' => $districtSummary,
+                    'rows' => $import->previewRows,
+                    'errors' => $errors,
+
+                    'params' => [
+                        'angkatan' => $validated['angkatan'] ?? '',
+                        'sumber_dana' => $validated['sumber_dana'],
+                        'training_category_id' => $validated['training_category_id'] ?? '',
+                        'jpl' => $validated['jpl'] ?? '',
+                    ],
                 ],
-            ],
-        ]));
+            ]
+        ));
     }
 
-    /**
-     * Langkah 2: menyimpan data setelah pengguna mengonfirmasi pratinjau.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Simpan Hasil Import
+    |--------------------------------------------------------------------------
+    */
+
     public function store(Request $request)
     {
         $validated = $request->validate(
             array_merge([
-                'token' => ['required', 'string', 'regex:/^[0-9a-fA-F\-]{36}$/'],
+                'token' => [
+                    'required',
+                    'string',
+                    'regex:/^[0-9a-fA-F\-]{36}$/',
+                ],
             ], $this->commonRules()),
-            array_merge($this->validationMessages(), [
-                'token.required' => 'Sesi pratinjau tidak ditemukan. Unggah ulang file Excel.',
-                'token.regex' => 'Sesi pratinjau tidak valid. Unggah ulang file Excel.',
-            ])
+            array_merge(
+                $this->validationMessages(),
+                [
+                    'token.required' => 'Sesi pratinjau tidak ditemukan. Unggah ulang file Excel.',
+                    'token.regex' => 'Sesi pratinjau tidak valid. Unggah ulang file Excel.',
+                ]
+            )
         );
 
         $token = $validated['token'];
+
         $tmp = session('import_tmp.' . $token);
 
         if (
@@ -199,16 +235,22 @@ class ImportController extends Controller
 
             return redirect()
                 ->route('imports.index')
-                ->withErrors(['file' => 'Sesi pratinjau sudah berakhir. Unggah ulang file Excel untuk melanjutkan.']);
+                ->withErrors([
+                    'file' => 'Sesi pratinjau sudah berakhir. Unggah ulang file Excel untuk melanjutkan.',
+                ]);
         }
 
         $relativePath = $tmp['path'];
+
         $originalName = $tmp['name'] ?? basename($relativePath);
 
         try {
-            $meta = $this->readMetadata(
-                Storage::disk(self::TMP_DISK)->path($relativePath)
-            );
+            $absolutePath = Storage::disk(self::TMP_DISK)->path($relativePath);
+
+            /*
+             * Baca ulang metadata dari file asli.
+             */
+            $meta = $this->readMetadata($absolutePath);
 
             $import = $this->makeImport($meta, $validated, false);
 
@@ -216,10 +258,10 @@ class ImportController extends Controller
 
             $errors = $this->normalizeImportErrors($import->errors ?? []);
 
-            $createdParticipants = (int) ($import->createdParticipants ?? 0);
-            $updatedParticipants = (int) ($import->updatedParticipants ?? 0);
-            $createdTrainings = (int) ($import->createdTrainings ?? 0);
-            $createdHistories = (int) ($import->createdHistories ?? 0);
+            $createdParticipants = (int) $import->createdParticipants;
+            $updatedParticipants = (int) $import->updatedParticipants;
+            $createdTrainings = (int) $import->createdTrainings;
+            $createdHistories = (int) $import->createdHistories;
 
             $processedParticipants = (int) $import->processedParticipants;
             $failedRows = (int) $import->failedParticipants;
@@ -236,10 +278,19 @@ class ImportController extends Controller
             }
 
             $districtSummary = $import->districtSummary;
+
             ksort($districtSummary, SORT_NATURAL | SORT_FLAG_CASE);
 
             Log::info('Import Excel ARTA selesai', [
                 'training_name' => $meta['training_name'],
+                'training_form' => $meta['training_form'],
+                'institution' => $meta['institution'],
+                'organizer' => $meta['organizer'],
+                'training_province' => $meta['province_name'],
+                'training_district' => $meta['training_district'],
+                'start_date' => $meta['start_date'],
+                'end_date' => $meta['end_date'],
+
                 'created_participants' => $createdParticipants,
                 'updated_participants' => $updatedParticipants,
                 'processed_participants' => $processedParticipants,
@@ -247,6 +298,7 @@ class ImportController extends Controller
                 'failed_rows' => $failedRows,
                 'created_trainings' => $createdTrainings,
                 'created_histories' => $createdHistories,
+
                 'district_summary' => $districtSummary,
                 'errors' => $errors,
             ]);
@@ -255,6 +307,7 @@ class ImportController extends Controller
                 ->route('imports.index')
                 ->with('import_result', [
                     'status' => $status,
+
                     'created_participants' => $createdParticipants,
                     'updated_participants' => $updatedParticipants,
                     'processed_participants' => $processedParticipants,
@@ -262,16 +315,26 @@ class ImportController extends Controller
                     'failed_rows' => $failedRows,
                     'created_trainings' => $createdTrainings,
                     'created_histories' => $createdHistories,
+
                     'district_summary' => $districtSummary,
                     'errors' => $errors,
+
                     'training_name' => $meta['training_name'],
+                    'training_form' => $meta['training_form'],
+                    'institution' => $meta['institution'],
+                    'organizer' => $meta['organizer'],
+
                     'training_province' => $meta['province_name'],
+                    'training_district' => $meta['training_district'],
+
+                    'start_date' => $meta['start_date'],
+                    'end_date' => $meta['end_date'],
+
                     'file_name' => $originalName,
                 ]);
         } catch (ValidationException $e) {
             throw $e;
         } catch (Throwable $e) {
-            // Kegagalan proses utama atau metadata, bukan kegagalan satu peserta.
             Log::error('Import Excel ARTA gagal', [
                 'message' => $e->getMessage(),
                 'file' => $e->getFile(),
@@ -292,6 +355,7 @@ class ImportController extends Controller
                     'failed_rows' => 0,
                     'created_trainings' => 0,
                     'created_histories' => 0,
+
                     'district_summary' => [],
 
                     'errors' => [
@@ -308,15 +372,18 @@ class ImportController extends Controller
                     'file_name' => $originalName,
                 ]);
         } finally {
-            // File sementara selalu dibuang, berhasil maupun gagal.
             $this->deleteTempFile($relativePath);
+
             session()->forget('import_tmp.' . $token);
         }
     }
 
-    /**
-     * Membatalkan pratinjau dan membuang file sementara.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Batalkan Preview
+    |--------------------------------------------------------------------------
+    */
+
     public function cancel(Request $request)
     {
         $token = (string) $request->input('token', '');
@@ -334,9 +401,11 @@ class ImportController extends Controller
         return redirect()->route('imports.index');
     }
 
-    /* =====================================================
-       FORM & VALIDASI
-    ===================================================== */
+    /*
+    |--------------------------------------------------------------------------
+    | Data Form dan Validasi
+    |--------------------------------------------------------------------------
+    */
 
     private function formData(): array
     {
@@ -353,10 +422,6 @@ class ImportController extends Controller
         return compact('fundingSources', 'categories');
     }
 
-    /**
-     * Aturan untuk isian form selain file.
-     * Kabupaten/Kota tidak ada di sini: sumbernya adalah isi file Excel.
-     */
     private function commonRules(): array
     {
         return [
@@ -366,13 +431,15 @@ class ImportController extends Controller
                 'required',
                 'string',
                 'max:255',
-                Rule::exists('funding_sources', 'name')->where('is_active', true),
+                Rule::exists('funding_sources', 'name')
+                    ->where('is_active', true),
             ],
 
             'training_category_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('training_categories', 'id')->where('is_active', true),
+                Rule::exists('training_categories', 'id')
+                    ->where('is_active', true),
             ],
 
             'jpl' => ['nullable', 'integer', 'min:0'],
@@ -396,131 +463,711 @@ class ImportController extends Controller
         ];
     }
 
-    /* =====================================================
-       IMPORT
-    ===================================================== */
+    /*
+    |--------------------------------------------------------------------------
+    | Membuat Object TrainingImport
+    |--------------------------------------------------------------------------
+    */
 
-    private function makeImport(array $meta, array $validated, bool $dryRun): TrainingImport
-    {
+    private function makeImport(
+        array $meta,
+        array $validated,
+        bool $dryRun
+    ): TrainingImport {
         return new TrainingImport(
             batchNumber: trim((string) ($validated['angkatan'] ?? '')),
-            fundingSource: $validated['sumber_dana'],
-            trainingName: $meta['training_name'],
-            provinceId: (int) $meta['province_id'],
-            provinceName: $meta['province_name'],
+
+            fundingSource: trim((string) $validated['sumber_dana']),
+
+            trainingName: (string) ($meta['training_name'] ?? ''),
+
+            provinceId: !empty($meta['province_id'])
+                ? (int) $meta['province_id']
+                : null,
+
+            provinceName: (string) ($meta['province_name'] ?? ''),
+
             facilitation: '',
-            organizer: $meta['cooperation'],
-            startDate: $meta['start_date'],
-            endDate: $meta['end_date'],
+
+            organizer: (string) ($meta['organizer'] ?? ''),
+
+            startDate: $meta['start_date'] ?? null,
+
+            endDate: $meta['end_date'] ?? null,
+
             trainingCategoryId: !empty($validated['training_category_id'])
                 ? (int) $validated['training_category_id']
                 : null,
+
             jpl: isset($validated['jpl']) && $validated['jpl'] !== ''
                 ? (int) $validated['jpl']
                 : null,
+
             dryRun: $dryRun,
+
+            trainingForm: (string) ($meta['training_form'] ?? ''),
+
+            institution: (string) ($meta['institution'] ?? ''),
+
+            trainingDistrict: (string) ($meta['training_district'] ?? ''),
         );
     }
 
-    /**
-     * Membaca metadata pelatihan (nama, kerja sama, tanggal) dari bagian atas Excel.
-     *
-     * @return array{training_name: string, cooperation: string, province: string, start_date: string, end_date: string}
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Membaca Metadata Excel Baris 2-8
+    |--------------------------------------------------------------------------
+    |
+    | Baris 2 : Nama pelatihan
+    | Baris 3 : Bentuk pelatihan
+    | Baris 4 : Instansi pelatihan
+    | Baris 5 : Penyelenggara pelatihan
+    | Baris 6 : Provinsi pelatihan
+    | Baris 7 : Kabupaten/Kota pelatihan
+    | Baris 8 : Tanggal mulai dan selesai
+    |
+    | Baris 3, 4, 5, dan 7 yang hanya berisi tanda strip ("-")
+    | disimpan sebagai kosong, sehingga pelatihan tersebut
+    | muncul pada filter "-" di Data Pelatihan.
+    |
+    */
+
     private function readMetadata(string $absolutePath): array
     {
         $spreadsheet = null;
 
         try {
             $spreadsheet = IOFactory::load($absolutePath);
+
             $sheet = $spreadsheet->getActiveSheet();
 
-            // BARIS 2: nama pelatihan.
-            $trainingName = $this->getRowValue($sheet, 2, [
-                'nama pelatihan',
-                'judul pelatihan',
-                'nama kegiatan',
-            ]);
+            Log::info('Isi baris metadata Excel ARTA', $this->dumpRows($sheet));
+
+            $trainingName = $this->readMetadataRow(
+                $sheet,
+                2,
+                [
+                    'nama pelatihan',
+                    'judul pelatihan',
+                    'nama kegiatan',
+                ]
+            );
 
             if ($trainingName === '') {
                 throw new \RuntimeException(
-                    'Nama pelatihan tidak ditemukan pada baris 2 Excel. ' .
-                    'Periksa kolom nama pelatihan.'
+                    'Nama pelatihan tidak ditemukan pada baris 2 Excel.'
                 );
             }
 
-            // BARIS 3: kerja sama.
-            $cooperation = $this->getRowValue($sheet, 3, [
-                'kerja sama',
-                'kerjasama',
-                'mitra kerja sama',
-                'mitra kerjasama',
-            ]);
+            /*
+             * Baris 3: Bentuk pelatihan (wajib Kerja Sama atau Mandiri).
+             */
+            $trainingForm = $this->readTrainingForm($sheet);
 
-            // BARIS 5: provinsi pelatihan. Nilai dicocokkan ke Master Data provinces.
-            $provinceRaw = $this->readProvinceRow($sheet);
+            /*
+             * Instansi pelatihan, bukan instansi peserta.
+             */
+            $institution = $this->readMetadataRow(
+                $sheet,
+                4,
+                [
+                    'instansi pelatihan',
+                    'instansi penyelenggara',
+                    'instansi',
+                    'institusi',
+                    'unit kerja',
+                ]
+            );
+
+            $organizer = $this->readMetadataRow(
+                $sheet,
+                5,
+                [
+                    'penyelenggara pelatihan',
+                    'penyelenggara',
+                    'organizer',
+                ]
+            );
+
+            $provinceRaw = $this->readMetadataRow(
+                $sheet,
+                6,
+                [
+                    'provinsi pelatihan',
+                    'provinsi penyelenggara',
+                    'provinsi',
+                ]
+            );
+
             if ($provinceRaw === '') {
-                throw new \RuntimeException('Provinsi pelatihan tidak ditemukan pada Excel baris 5.');
+                throw new \RuntimeException(
+                    'Provinsi pelatihan tidak ditemukan pada baris 6 Excel.'
+                );
             }
 
-            $provinceKey = $this->normalizeText(preg_replace('/^\s*provinsi\s*/iu', '', $provinceRaw) ?? $provinceRaw);
-            $province = Province::query()->where('is_active', true)->get(['id', 'name'])
-                ->first(fn ($item) => $this->normalizeText($item->name) === $provinceKey);
+            $provinceName = $this->cleanRegionName($provinceRaw, 'province');
+
+            $provinceKey = $this->normalizeText($provinceName);
+
+            $province = Province::query()
+                ->where('is_active', true)
+                ->get(['id', 'name'])
+                ->first(function ($item) use ($provinceKey) {
+                    return $this->normalizeText($item->name) === $provinceKey;
+                });
 
             if (!$province) {
-                throw new \RuntimeException('Provinsi "' . $provinceRaw . '" pada baris 5 tidak ditemukan atau tidak aktif di Master Data Provinsi. Tambahkan/aktifkan provinsi tersebut di Master Data, lalu unggah ulang.');
+                throw new \RuntimeException(
+                    'Provinsi pelatihan "' . $provinceRaw .
+                    '" pada baris 6 tidak ditemukan atau tidak aktif di Master Data Provinsi. ' .
+                    'Periksa penulisan nama provinsi atau aktifkan data provinsi tersebut.'
+                );
             }
 
-            // BARIS 6: rentang tanggal pelatihan.
-            $dateText = $this->getRowValue($sheet, 6, [
-                'tanggal pelaksanaan',
-                'tanggal pelatihan',
-                'waktu pelaksanaan',
-                'tanggal',
-            ]);
+            /*
+             * Kabupaten/Kota lokasi pelatihan (boleh kosong atau "-").
+             */
+            $trainingDistrict = $this->readMetadataRow(
+                $sheet,
+                7,
+                [
+                    'kabupaten kota pelatihan',
+                    'kabupaten kota lokasi pelatihan',
+                    'kab kota pelatihan',
+                    'lokasi pelatihan',
+                    'tempat pelatihan',
+                    'kabupaten kota',
+                    'kab kota',
+                    'kabupaten',
+                    'kota',
+                ]
+            );
+
+            $trainingDistrict = $this->cleanRegionName(
+                $trainingDistrict,
+                'district'
+            );
+
+            /*
+             * Kabupaten/kota baris 7 harus terdaftar di Master Data
+             * (Super Admin) untuk provinsi pelatihan yang sama.
+             * Nilai kosong atau "-" dibolehkan.
+             */
+            $trainingDistrict = $this->resolveTrainingDistrict(
+                (int) $province->id,
+                (string) $province->name,
+                $this->emptyIfDash($trainingDistrict)
+            );
+
+            $dateText = $this->readMetadataRow(
+                $sheet,
+                8,
+                [
+                    'tanggal pelaksanaan',
+                    'tanggal pelatihan',
+                    'tanggal mulai dan selesai',
+                    'tanggal mulai',
+                    'waktu pelaksanaan',
+                    'tanggal',
+                ]
+            );
 
             [$startDate, $endDate] = $this->parseDateRange($dateText);
 
             return [
-                'training_name' => $trainingName,
-                'cooperation' => $cooperation,
+                'training_name' => trim($trainingName),
+                'training_form' => $this->canonicalForm(
+                    $this->emptyIfDash($trainingForm)
+                ),
+                'institution' => $this->emptyIfDash($institution),
+                'organizer' => $this->emptyIfDash($organizer),
+
                 'province_id' => (int) $province->id,
                 'province_name' => $province->name,
+
+                'training_district' => $this->emptyIfDash($trainingDistrict),
+
+                'date_text' => $dateText,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
             ];
         } finally {
             if ($spreadsheet !== null) {
                 $spreadsheet->disconnectWorksheets();
+
                 unset($spreadsheet);
             }
         }
     }
 
-    /**
-     * Membaca provinsi dari baris 5. Template dapat menulis "PROVINSI NAMA"
-     * dalam satu sel atau label "Provinsi" dan nama pada sel berikutnya.
-     */
-    private function readProvinceRow($sheet): string
-    {
-        $lastColumn = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
-        $values = [];
-        for ($col = 1; $col <= $lastColumn; $col++) {
-            $value = trim((string) $sheet->getCell([$col, 5])->getFormattedValue());
-            if ($value !== '') $values[] = $value;
-        }
-        if (!$values) return '';
+    /*
+    |--------------------------------------------------------------------------
+    | Membaca Satu Baris Metadata
+    |--------------------------------------------------------------------------
+    |
+    | Mendukung:
+    | - Nilai langsung dalam satu sel.
+    | - Format "Label: Nilai".
+    | - Label di satu sel dan nilai di sel sebelahnya.
+    | - Sel yang digabung.
+    |
+    */
 
-        foreach ($values as $index => $value) {
-            if (preg_match('/^provinsi\s*[:\-]?\s*(.+)$/iu', $value, $m)) {
-                return trim($m[1]);
-            }
-            if ($this->normalizeText($value) === 'provinsi') {
-                return trim($values[$index + 1] ?? '');
+    private function readMetadataRow(
+        $sheet,
+        int $rowNumber,
+        array $labels
+    ): string {
+        /*
+         * Hanya membaca baris yang ditentukan
+         * (baris 3 = bentuk pelatihan, baris 7 = kabupaten/kota).
+         */
+        return $this->readRowValue($sheet, $rowNumber, $labels);
+    }
+
+    /**
+     * Membaca Bentuk Pelatihan dari baris 3 Excel.
+     *
+     * Semua sel pada baris 3 diperiksa, apa pun posisi kolomnya.
+     * Nilai yang diterima hanya "Kerja Sama" atau "Mandiri".
+     * Jika tidak ditemukan, impor dihentikan dengan pesan yang
+     * menampilkan isi baris 3 yang berhasil terbaca.
+     */
+    private function readTrainingForm($sheet): string
+    {
+        $row = 3;
+
+        $lastColumnIndex = Coordinate::columnIndexFromString(
+            $sheet->getHighestDataColumn($row)
+        );
+
+        $cells = [];
+
+        for ($column = 1; $column <= $lastColumnIndex; $column++) {
+            $value = trim(
+                (string) $sheet->getCell([$column, $row])->getFormattedValue()
+            );
+
+            if ($value !== '') {
+                $cells[] = $value;
             }
         }
-        return trim($values[0]);
+
+        $candidates = [];
+
+        foreach ($cells as $cell) {
+            /*
+             * "Bentuk Pelatihan : Mandiri" dalam satu sel.
+             */
+            if (preg_match('/^[^:：]*bentuk[^:：]*[:：]\s*(.+)$/iu', $cell, $m)) {
+                $candidates[] = $m[1];
+
+                continue;
+            }
+
+            /*
+             * Sel label saja ("Bentuk Pelatihan") dilewati.
+             */
+            if (preg_match('/bentuk/iu', $cell)) {
+                continue;
+            }
+
+            $candidates[] = $cell;
+        }
+
+        /*
+         * Nilai biasanya berada di kanan label, jadi periksa dari kanan.
+         */
+        foreach (array_reverse($candidates) as $candidate) {
+            $key = preg_replace('/[^a-z]/', '', mb_strtolower($candidate));
+
+            if (str_contains($key, 'kerjasama')) {
+                return 'Kerja Sama';
+            }
+
+            if (str_contains($key, 'mandiri')) {
+                return 'Mandiri';
+            }
+        }
+
+        throw new \RuntimeException(
+            'Bentuk pelatihan pada baris 3 Excel harus berisi "Kerja Sama" atau "Mandiri". ' .
+            'Isi baris 3 yang terbaca: ' .
+            ($cells ? implode(' | ', $cells) : '(kosong)') . '.'
+        );
     }
+
+    /**
+     * Membaca nilai satu baris.
+     *
+     * Format yang didukung:
+     * - "Label : Nilai" dalam satu sel
+     * - Label | Nilai
+     * - Label | : | Nilai
+     * - Nilai saja (hanya mode tidak ketat)
+     *
+     * Sel yang hanya berisi ":" atau "-" diabaikan.
+     * Mode ketat hanya menerima baris yang memiliki label.
+     */
+    private function readRowValue(
+        $sheet,
+        int $rowNumber,
+        array $labels,
+        bool $strict = false
+    ): string {
+        $lastColumnIndex = Coordinate::columnIndexFromString(
+            $sheet->getHighestDataColumn($rowNumber)
+        );
+
+        $cells = [];
+
+        for ($column = 1; $column <= $lastColumnIndex; $column++) {
+            $value = trim(
+                (string) $sheet->getCell([$column, $rowNumber])->getFormattedValue()
+            );
+
+            if ($value === '' || preg_match('/^[:：\-–—\s]+$/u', $value)) {
+                continue;
+            }
+
+            $cells[$column] = $value;
+        }
+
+        if (!$cells) {
+            return '';
+        }
+
+        $normalizedLabels = array_map(
+            fn ($label) => $this->normalizeText($label),
+            $labels
+        );
+
+        /*
+         * Label dan nilai dalam satu sel.
+         */
+        foreach ($cells as $value) {
+            foreach ($labels as $label) {
+                $words = preg_split('/\s+/u', trim($label));
+
+                $pattern = implode(
+                    '[\s\/\-_]*',
+                    array_map(fn ($w) => preg_quote($w, '/'), $words)
+                );
+
+                if (
+                    preg_match(
+                        '/^' . $pattern . '\s*[:：]\s*(.+)$/iu',
+                        $value,
+                        $m
+                    ) && trim($m[1]) !== ''
+                ) {
+                    return trim($m[1]);
+                }
+
+                if (
+                    !$strict &&
+                    count($words) >= 2 &&
+                    preg_match(
+                        '/^' . $pattern . '\s+(.+)$/iu',
+                        $value,
+                        $m
+                    ) && trim($m[1]) !== ''
+                ) {
+                    return trim($m[1]);
+                }
+            }
+        }
+
+        /*
+         * Label di satu sel, nilai di sel sebelah kanan.
+         */
+        foreach ($cells as $column => $value) {
+            if (
+                !in_array($this->normalizeText($value), $normalizedLabels, true)
+            ) {
+                continue;
+            }
+
+            foreach ($cells as $nextColumn => $nextValue) {
+                if (
+                    $nextColumn > $column &&
+                    !in_array(
+                        $this->normalizeText($nextValue),
+                        $normalizedLabels,
+                        true
+                    )
+                ) {
+                    return trim($nextValue);
+                }
+            }
+
+            return '';
+        }
+
+        if ($strict) {
+            return '';
+        }
+
+        /*
+         * Tidak ada label dikenal: ambil sel terakhir pada baris.
+         */
+        return trim((string) end($cells));
+    }
+
+    /**
+     * Isi baris 1-10 Excel untuk keperluan pengecekan di log.
+     */
+    private function dumpRows($sheet): array
+    {
+        $dump = [];
+
+        for ($row = 1; $row <= 10; $row++) {
+            $lastColumnIndex = Coordinate::columnIndexFromString(
+                $sheet->getHighestDataColumn($row)
+            );
+
+            $cells = [];
+
+            for ($column = 1; $column <= $lastColumnIndex; $column++) {
+                $value = trim(
+                    (string) $sheet->getCell([$column, $row])->getFormattedValue()
+                );
+
+                if ($value !== '') {
+                    $cells[Coordinate::stringFromColumnIndex($column)] = $value;
+                }
+            }
+
+            $dump['baris_' . $row] = $cells;
+        }
+
+        return $dump;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Membersihkan Nama Wilayah
+    |--------------------------------------------------------------------------
+    */
+
+    private function cleanRegionName(string $value, string $type): string
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return '';
+        }
+
+        if ($type === 'province') {
+            $value = preg_replace(
+                '/^\s*(provinsi|provinis)\s*[:\-]?\s*/iu',
+                '',
+                $value
+            ) ?? $value;
+        }
+
+        if ($type === 'district') {
+            $value = preg_replace(
+                '/^\s*(kabupaten\s*\/?\s*kota(\s+pelatihan)?|kab\s*\/?\s*kota)\s*[:：]\s*/iu',
+                '',
+                $value
+            ) ?? $value;
+        }
+
+        return trim($value);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mencocokkan Kabupaten/Kota Pelatihan dengan Master Data
+    |--------------------------------------------------------------------------
+    |
+    | Cocok jika sama dengan nama wilayah, atau nama dengan jenisnya
+    | (contoh: "Kota Bandung", "Kabupaten Bandung"), pada provinsi
+    | pelatihan yang sama dan berstatus aktif.
+    |
+    */
+
+    private function resolveTrainingDistrict(
+        int $provinceId,
+        string $provinceName,
+        string $raw
+    ): string {
+        $raw = trim($raw);
+
+        if ($raw === '') {
+            return '';
+        }
+
+        $key = $this->normalizeText($raw);
+
+        $typeWords = [
+            'kabupaten' => ['kabupaten', 'kab'],
+            'kota' => ['kota'],
+            'mitra' => ['mitra'],
+            'mandiri' => ['mandiri'],
+        ];
+
+        $matches = District::query()
+            ->where('province_id', $provinceId)
+            ->where('is_active', true)
+            ->get()
+            ->filter(function ($district) use ($key, $typeWords) {
+                $name = trim((string) $district->name);
+
+                if ($this->normalizeText($name) === $key) {
+                    return true;
+                }
+
+                foreach ($typeWords[strtolower((string) $district->type)] ?? [] as $word) {
+                    if ($this->normalizeText($word . ' ' . $name) === $key) {
+                        return true;
+                    }
+                }
+
+                return false;
+            })
+            ->values();
+
+        if ($matches->isEmpty()) {
+            throw new \RuntimeException(
+                'Kabupaten/Kota pelatihan "' . $raw . '" pada baris 7 tidak terdaftar ' .
+                'di Master Data untuk provinsi ' . $provinceName . '. ' .
+                'Periksa penulisannya atau minta Super Admin menambahkan wilayah tersebut.'
+            );
+        }
+
+        if ($matches->count() > 1) {
+            throw new \RuntimeException(
+                'Kabupaten/Kota pelatihan "' . $raw . '" pada baris 7 cocok dengan lebih dari ' .
+                'satu wilayah di provinsi ' . $provinceName . '. ' .
+                'Tulis lengkap dengan jenisnya, misalnya "Kota ' . $raw . '" atau "Kabupaten ' . $raw . '".'
+            );
+        }
+
+        return trim((string) $matches->first()->name);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Menyeragamkan Penulisan Bentuk Pelatihan
+    |--------------------------------------------------------------------------
+    |
+    | "kerjasama", "KERJA SAMA"  => "Kerja Sama"
+    | "mandiri", "MANDIRI"       => "Mandiri"
+    |
+    */
+
+    private function canonicalForm(string $value): string
+    {
+        $value = trim($value);
+
+        $key = str_replace(' ', '', mb_strtolower($value));
+
+        return match ($key) {
+            'kerjasama' => 'Kerja Sama',
+            'mandiri' => 'Mandiri',
+            default => $value,
+        };
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mengosongkan Nilai yang Hanya Berisi Strip
+    |--------------------------------------------------------------------------
+    */
+
+    private function emptyIfDash(string $value): string
+    {
+        $value = trim($value);
+
+        return preg_match('/^[\-–—]+$/u', $value) ? '' : $value;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Membaca Rentang Tanggal
+    |--------------------------------------------------------------------------
+    */
+
+    private function parseDateRange(string $text): array
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            throw new \RuntimeException(
+                'Tanggal pelatihan tidak ditemukan pada baris 8 Excel.'
+            );
+        }
+
+        $months = [
+            'januari' => 'January',
+            'februari' => 'February',
+            'maret' => 'March',
+            'april' => 'April',
+            'mei' => 'May',
+            'juni' => 'June',
+            'juli' => 'July',
+            'agustus' => 'August',
+            'september' => 'September',
+            'oktober' => 'October',
+            'november' => 'November',
+            'desember' => 'December',
+        ];
+
+        $normalized = mb_strtolower($text);
+
+        foreach ($months as $indonesian => $english) {
+            $normalized = str_replace($indonesian, $english, $normalized);
+        }
+
+        $normalized = preg_replace('/\s+/u', ' ', $normalized) ?? $normalized;
+
+        $normalized = preg_replace(
+            '/^\s*(tanggal pelaksanaan|tanggal pelatihan|tanggal)\s*[:\-]?\s*/iu',
+            '',
+            $normalized
+        ) ?? $normalized;
+
+        /*
+         * Memisahkan dua tanggal berdasarkan tanda pisah
+         * yang memiliki spasi di sekitarnya.
+         */
+        $parts = preg_split('/\s+[-–—]\s+/u', trim($normalized));
+
+        if (!$parts || count($parts) !== 2) {
+            throw new \RuntimeException(
+                'Format tanggal pada baris 8 Excel tidak dikenali. ' .
+                'Gunakan format seperti: 20 DESEMBER 2027 - 29 DESEMBER 2027.'
+            );
+        }
+
+        $start = strtotime(trim($parts[0]));
+        $end = strtotime(trim($parts[1]));
+
+        if ($start === false || $end === false) {
+            throw new \RuntimeException(
+                'Tanggal mulai atau tanggal selesai pada baris 8 Excel tidak valid.'
+            );
+        }
+
+        if ($end < $start) {
+            throw new \RuntimeException(
+                'Tanggal selesai lebih awal daripada tanggal mulai.'
+            );
+        }
+
+        return [
+            date('Y-m-d', $start),
+            date('Y-m-d', $end),
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Menghapus File Sementara
+    |--------------------------------------------------------------------------
+    */
 
     private function deleteTempFile(?string $relativePath): void
     {
@@ -538,9 +1185,12 @@ class ImportController extends Controller
         }
     }
 
-    /**
-     * Menyeragamkan format error dari TrainingImport.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Normalisasi Error Import
+    |--------------------------------------------------------------------------
+    */
+
     private function normalizeImportErrors(array $errors): array
     {
         $normalized = [];
@@ -580,179 +1230,18 @@ class ImportController extends Controller
         return $normalized;
     }
 
-    /* =====================================================
-       PEMBACAAN METADATA EXCEL
-    ===================================================== */
+    /*
+    |--------------------------------------------------------------------------
+    | Normalisasi Teks
+    |--------------------------------------------------------------------------
+    */
 
-    /**
-     * Membaca nilai dari baris Excel tertentu.
-     */
-    private function getRowValue($sheet, int $rowNumber, array $labels): string
-    {
-        $lastColumn = Coordinate::columnIndexFromString(
-            $sheet->getHighestDataColumn()
-        );
-
-        $cells = [];
-
-        for ($col = 1; $col <= $lastColumn; $col++) {
-            $cells[$col] = trim(
-                (string) $sheet
-                    ->getCell([$col, $rowNumber])
-                    ->getFormattedValue()
-            );
-        }
-
-        $normalizedLabels = array_map(
-            fn ($label) => $this->normalizeText($label),
-            $labels
-        );
-
-        // Cari label metadata pada baris.
-        foreach ($cells as $col => $value) {
-            if ($value === '') {
-                continue;
-            }
-
-            $normalizedValue = $this->normalizeText($value);
-
-            foreach ($normalizedLabels as $index => $label) {
-                if (
-                    $normalizedValue === $label ||
-                    str_starts_with($normalizedValue, $label . ' ')
-                ) {
-                    $originalLabel = $labels[$index];
-
-                    // Format satu sel: "Nama Pelatihan: Pelatihan Laravel"
-                    $pattern = '/^' .
-                        preg_quote($originalLabel, '/') .
-                        '\s*[:\-]\s*(.+)$/iu';
-
-                    if (preg_match($pattern, $value, $matches)) {
-                        $inlineValue = trim($matches[1]);
-
-                        if ($inlineValue !== '') {
-                            return $inlineValue;
-                        }
-                    }
-
-                    // Format dua sel: sel pertama label, berikutnya nilai.
-                    for ($nextCol = $col + 1; $nextCol <= $lastColumn; $nextCol++) {
-                        if ($cells[$nextCol] !== '') {
-                            return $cells[$nextCol];
-                        }
-                    }
-                }
-            }
-        }
-
-        // Fallback: ambil nilai pertama yang bukan label.
-        foreach ($cells as $value) {
-            if ($value === '') {
-                continue;
-            }
-
-            $normalizedValue = $this->normalizeText($value);
-
-            $isLabel = false;
-
-            foreach ($normalizedLabels as $label) {
-                if (
-                    $normalizedValue === $label ||
-                    str_starts_with($normalizedValue, $label . ' ')
-                ) {
-                    $isLabel = true;
-
-                    break;
-                }
-            }
-
-            if (!$isLabel) {
-                return $value;
-            }
-        }
-
-        return '';
-    }
-
-    /**
-     * Menormalkan teks untuk pencocokan label Excel.
-     */
     private function normalizeText(string $text): string
     {
         $text = mb_strtolower(trim($text));
 
-        $text = str_replace([':', '/', '-', '_'], ' ', $text);
+        $text = str_replace([':', '：', '/', '-', '_'], ' ', $text);
 
         return preg_replace('/\s+/u', ' ', $text) ?? $text;
-    }
-
-    /**
-     * Membaca rentang tanggal pelatihan.
-     *
-     * Contoh: 18 MEI 2026 - 23 MEI 2026
-     */
-    private function parseDateRange(string $text): array
-    {
-        $text = trim($text);
-
-        if ($text === '') {
-            throw new \RuntimeException(
-                'Tanggal pelaksanaan tidak ditemukan pada baris 5 Excel.'
-            );
-        }
-
-        $months = [
-            'januari' => 'January',
-            'februari' => 'February',
-            'maret' => 'March',
-            'april' => 'April',
-            'mei' => 'May',
-            'juni' => 'June',
-            'juli' => 'July',
-            'agustus' => 'August',
-            'september' => 'September',
-            'oktober' => 'October',
-            'november' => 'November',
-            'desember' => 'December',
-        ];
-
-        $normalized = mb_strtolower($text);
-
-        foreach ($months as $indo => $english) {
-            $normalized = str_replace($indo, $english, $normalized);
-        }
-
-        $normalized = preg_replace('/\s+/u', ' ', $normalized) ?? $normalized;
-
-        // Pisahkan tanggal mulai dan tanggal selesai.
-        $parts = preg_split('/\s*[-–—]\s*/u', $normalized);
-
-        if (!$parts || count($parts) !== 2) {
-            throw new \RuntimeException(
-                'Format tanggal pada baris 5 Excel tidak dikenali. ' .
-                'Contoh: 18 MEI 2026 - 23 MEI 2026.'
-            );
-        }
-
-        $start = strtotime(trim($parts[0]));
-        $end = strtotime(trim($parts[1]));
-
-        if ($start === false || $end === false) {
-            throw new \RuntimeException(
-                'Tanggal mulai atau tanggal selesai pada baris 5 Excel tidak valid.'
-            );
-        }
-
-        if ($end < $start) {
-            throw new \RuntimeException(
-                'Tanggal selesai lebih awal daripada tanggal mulai.'
-            );
-        }
-
-        return [
-            date('Y-m-d', $start),
-            date('Y-m-d', $end),
-        ];
     }
 }

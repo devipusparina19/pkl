@@ -9,6 +9,8 @@ namespace App\Exports;
  *    laki-laki biru, perempuan merah
  *  - Penyesuaian payload: hapus kolom "Keikutsertaan" pada tabel
  *    "Rincian Sumber Dana" dan ubah judul pie.
+ *  - Blok identitas laporan (infoItems): satu sumber untuk Excel dan PDF,
+ *    memuat SELURUH filter halaman laporan (data pelatihan dan data peserta).
  * Data, perhitungan, dan fungsi lain tidak diubah.
  */
 class ReportExportSupport
@@ -59,6 +61,57 @@ class ReportExportSupport
         }
 
         return self::PALETTE[$index % count(self::PALETTE)];
+    }
+
+    /**
+     * Daftar baris identitas laporan [label, nilai] untuk Excel dan PDF.
+     * Urutan sama dengan halaman laporan:
+     *   Tahun, Kategori,
+     *   DATA PELATIHAN : provinsi, kab/kota, bentuk, instansi pelatihan,
+     *   DATA PESERTA   : provinsi asal, kab/kota asal, instansi peserta,
+     *   Keikutsertaan, Pencarian.
+     */
+    public static function infoItems(array $meta, string $exportedAt, string $system): array
+    {
+        // Filter kosong => teks "semua"; nilai "-" => data belum diisi.
+        $pick = function ($value, string $all): string {
+            $value = trim((string) ($value ?? ''));
+
+            if ($value === '') {
+                return $all;
+            }
+
+            return $value === '-' ? 'Belum diisi' : $value;
+        };
+
+        $items = [['Sumber Data', $system]];
+
+        if (!empty($meta['type_label'])) {
+            $items[] = ['Jenis Ekspor', $meta['type_label']];
+        }
+
+        $items[] = ['Tahun Pelatihan', (string) ($meta['year'] ?? '-')];
+        $items[] = ['Tanggal dan Waktu Ekspor', $exportedAt];
+        $items[] = ['Kategori Pelatihan', $pick($meta['category'] ?? '', 'Semua kategori')];
+
+        // Data pelatihan
+        $items[] = ['Provinsi Pelatihan', $pick($meta['training_province'] ?? '', 'Semua provinsi pelatihan')];
+        $items[] = ['Kab/Kota Pelatihan', $pick($meta['training_district'] ?? '', 'Semua kabupaten/kota pelatihan')];
+        $items[] = ['Bentuk Pelatihan', $pick($meta['training_form'] ?? '', 'Semua bentuk pelatihan')];
+        $items[] = ['Instansi Pelatihan', $pick($meta['training_institution'] ?? '', 'Semua instansi pelatihan')];
+
+        // Data peserta
+        $items[] = ['Provinsi Asal Peserta', $pick($meta['province'] ?? '', 'Semua provinsi asal')];
+        $items[] = ['Kab/Kota Asal Peserta', $pick($meta['district'] ?? '', 'Semua kabupaten/kota asal')];
+        $items[] = ['Instansi Peserta', $pick($meta['institution'] ?? '', 'Semua instansi peserta')];
+
+        $items[] = ['Keikutsertaan', (string) ($meta['minimum_label'] ?? 'Semua keikutsertaan')];
+
+        if (trim((string) ($meta['search'] ?? '')) !== '') {
+            $items[] = ['Kata Kunci Pencarian', (string) $meta['search']];
+        }
+
+        return $items;
     }
 
     public static function normalize(array $report): array

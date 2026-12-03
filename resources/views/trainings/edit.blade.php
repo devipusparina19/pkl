@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Edit Pelatihan')
@@ -349,6 +348,12 @@
         box-shadow: 0 0 0 4px rgba(36,87,214,.12);
     }
 
+    .tr .tr-control:disabled {
+        background: var(--ice);
+        color: var(--slate);
+        cursor: not-allowed;
+    }
+
     .tr .tr-control.input-error {
         border-color: #e48a93;
         background: var(--red-soft);
@@ -646,24 +651,118 @@
 @php
     /*
     |--------------------------------------------------------------------------
-    | DURASI PELATIHAN
+    | FILTER DAFTAR PELATIHAN
     |--------------------------------------------------------------------------
-    | duration_days   = durasi asli hasil import Excel
+    | Filter dari halaman index dibawa lewat form agar setelah menyimpan
+    | pengguna kembali ke daftar dengan filter yang sama.
+    */
+
+    $listFilters = collect(request()->only([
+        'search',
+        'year',
+        'training_name',
+        'province',
+        'district',
+        'training_form',
+        'funding_source',
+    ]))->filter(fn ($value) => filled($value))->all();
+
+    /*
+    |--------------------------------------------------------------------------
+    | TANGGAL
+    |--------------------------------------------------------------------------
+    */
+
+    $dateValue = function ($date) {
+        if (!$date) {
+            return '';
+        }
+
+        try {
+            return \Carbon\Carbon::parse($date)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return '';
+        }
+    };
+
+    /*
+    |--------------------------------------------------------------------------
+    | DURASI
+    |--------------------------------------------------------------------------
+    | duration_days   = durasi hasil hitung / import Excel
     | duration_manual = durasi yang diubah secara manual
-    |
-    | Form ini tidak mengubah nilai duration_days dari Excel.
     */
 
     $importedDuration = $training->duration_days;
 
-    $durationValue = old(
-        'duration_manual',
-        $training->effective_duration
-    );
+    $effectiveDuration = $training->effective_duration
+        ?? $training->duration_manual
+        ?? $training->duration_days;
 
-    $isManual = $training->is_duration_manual;
+    $isManual = (bool) ($training->is_duration_manual
+        ?? filled($training->duration_manual));
 
     $hasImportedDuration = $importedDuration !== null;
+
+    $durationValue = old('duration_manual', $effectiveDuration);
+
+    /*
+    |--------------------------------------------------------------------------
+    | BENTUK PELATIHAN
+    |--------------------------------------------------------------------------
+    | Pilihan tetap: Kerja Sama dan Mandiri (sama dengan filter di index).
+    | Nilai lama yang berbeda tetap ditampilkan agar tidak hilang.
+    */
+
+    $formOptions = ['Kerja Sama', 'Mandiri'];
+
+    $normalizeForm = fn ($value) => str_replace(
+        ' ',
+        '',
+        mb_strtolower(trim((string) $value))
+    );
+
+    $currentForm = trim((string) old('training_form', $training->training_form));
+
+    if ($currentForm === '-') {
+        $currentForm = '';
+    }
+
+    $matchedForm = collect($formOptions)->first(
+        fn ($option) => $normalizeForm($option) === $normalizeForm($currentForm)
+    );
+
+    $selectedForm = $matchedForm ?? $currentForm;
+
+    /*
+    |--------------------------------------------------------------------------
+    | PROVINSI & KABUPATEN/KOTA PELATIHAN
+    |--------------------------------------------------------------------------
+    | Kolom di database: trainings.province_id dan trainings.district.
+    | Kabupaten/kota dipilih dari Master Data sesuai provinsi.
+    */
+
+    $provinceId = old('province_id', $training->province_id);
+
+    $selectedDistrict = trim((string) old('district', $training->district));
+
+    if ($selectedDistrict === '-') {
+        $selectedDistrict = '';
+    }
+
+    $districtData = $districts->map(fn ($district) => [
+        'name' => $district->name,
+        'province_id' => (int) $district->province_id,
+    ])->values();
+
+    $visibleDistricts = $districtData->filter(
+        fn ($district) => (string) $district['province_id'] === (string) $provinceId
+    );
+
+    $districtKnown = $visibleDistricts->contains(
+        fn ($district) => mb_strtolower(trim($district['name']))
+            === mb_strtolower($selectedDistrict)
+    );
 @endphp
 
 <div class="tr" id="tr">
@@ -682,8 +781,9 @@
                 <h1>Edit <span>Pelatihan</span></h1>
 
                 <p>
-                    Perbarui informasi pelatihan untuk memastikan data tetap
-                    akurat, lengkap, dan tersimpan dengan baik.
+                    Perbarui informasi pelatihan untuk memastikan seluruh
+                    data tersimpan dengan lengkap dan sesuai dengan data
+                    yang tercantum pada file Excel.
                 </p>
             </div>
 
@@ -742,13 +842,21 @@
         @csrf
         @method('PUT')
 
+        {{-- Bawa filter daftar agar kembali ke daftar yang sama --}}
+        @foreach ($listFilters as $filterKey => $filterValue)
+            <input type="hidden" name="{{ $filterKey }}" value="{{ $filterValue }}">
+        @endforeach
+
         {{-- 01 INFORMASI PELATIHAN --}}
         <section class="tr-section" data-reveal aria-labelledby="trInfo">
 
             <div class="tr-section-head">
                 <span class="tr-num">01</span>
                 <h2 id="trInfo">Informasi Pelatihan</h2>
-                <p>Identitas dan klasifikasi program pelatihan.</p>
+                <p>
+                    Identitas, bentuk, instansi, dan klasifikasi
+                    program pelatihan.
+                </p>
             </div>
 
             <div class="tr-grid">
@@ -774,6 +882,39 @@
                     >
 
                     @error('name')
+                        <p class="tr-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                {{-- BENTUK PELATIHAN --}}
+                <div class="tr-field">
+                    <label for="training_form">Bentuk Pelatihan</label>
+
+                    <select
+                        id="training_form"
+                        name="training_form"
+                        class="tr-control @error('training_form') input-error @enderror"
+                        @error('training_form') aria-invalid="true" @enderror
+                    >
+                        <option value="">Pilih bentuk pelatihan</option>
+
+                        @foreach ($formOptions as $option)
+                            <option
+                                value="{{ $option }}"
+                                @selected($selectedForm === $option)
+                            >
+                                {{ $option }}
+                            </option>
+                        @endforeach
+
+                        @if ($selectedForm !== '' && !in_array($selectedForm, $formOptions, true))
+                            <option value="{{ $selectedForm }}" selected>
+                                {{ $selectedForm }}
+                            </option>
+                        @endif
+                    </select>
+
+                    @error('training_form')
                         <p class="tr-error">{{ $message }}</p>
                     @enderror
                 </div>
@@ -814,6 +955,26 @@
                     @enderror
                 </div>
 
+                {{-- INSTANSI --}}
+                <div class="tr-field tr-full">
+                    <label for="institution">Instansi</label>
+
+                    <input
+                        id="institution"
+                        type="text"
+                        name="institution"
+                        value="{{ old('institution', $training->institution) }}"
+                        maxlength="255"
+                        class="tr-control @error('institution') input-error @enderror"
+                        placeholder="Masukkan nama instansi"
+                        @error('institution') aria-invalid="true" @enderror
+                    >
+
+                    @error('institution')
+                        <p class="tr-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 {{-- ANGKATAN --}}
                 <div class="tr-field">
                     <label for="batch_number">Angkatan</label>
@@ -844,47 +1005,15 @@
                 <span class="tr-num">02</span>
                 <h2 id="trOrg">Penyelenggaraan</h2>
                 <p>
-                    Informasi pendanaan, penyelenggara, dan provinsi
-                    pelaksanaan pelatihan.
+                    Informasi penyelenggara, sumber dana, serta lokasi
+                    provinsi dan kabupaten/kota pelaksanaan pelatihan.
                 </p>
             </div>
 
             <div class="tr-grid">
 
-                {{-- SUMBER DANA --}}
-                <div class="tr-field">
-                    <label for="funding_source">Sumber Dana</label>
-
-                    <select
-                        id="funding_source"
-                        name="funding_source"
-                        class="tr-control @error('funding_source') input-error @enderror"
-                        @error('funding_source') aria-invalid="true" @enderror
-                    >
-                        <option value="">Pilih sumber dana</option>
-
-                        @foreach ($fundingSources as $source)
-                            <option
-                                value="{{ $source->name }}"
-                                @selected(
-                                    old(
-                                        'funding_source',
-                                        $training->funding_source
-                                    ) === $source->name
-                                )
-                            >
-                                {{ $source->name }}
-                            </option>
-                        @endforeach
-                    </select>
-
-                    @error('funding_source')
-                        <p class="tr-error">{{ $message }}</p>
-                    @enderror
-                </div>
-
                 {{-- PENYELENGGARA --}}
-                <div class="tr-field">
+                <div class="tr-field tr-full">
                     <label for="organizer">Penyelenggara</label>
 
                     <input
@@ -903,18 +1032,54 @@
                     @enderror
                 </div>
 
-                {{-- PROVINSI PELATIHAN --}}
+                {{-- SUMBER DANA --}}
                 <div class="tr-field tr-full">
-                    <label for="province_id">
-                        Provinsi Pelatihan
-                        <span class="tr-req" aria-hidden="true">*</span>
-                    </label>
+                    <label for="funding_source">Sumber Dana</label>
+
+                    @php
+                        $selectedFunding = old('funding_source', $training->funding_source);
+                    @endphp
+
+                    <select
+                        id="funding_source"
+                        name="funding_source"
+                        class="tr-control @error('funding_source') input-error @enderror"
+                        @error('funding_source') aria-invalid="true" @enderror
+                    >
+                        <option value="">Pilih sumber dana</option>
+
+                        @foreach ($fundingSources as $source)
+                            <option
+                                value="{{ $source->name }}"
+                                @selected(trim((string) $selectedFunding) === trim($source->name))
+                            >
+                                {{ $source->name }}
+                            </option>
+                        @endforeach
+
+                        @if (
+                            filled($selectedFunding) &&
+                            !$fundingSources->contains(fn ($source) => trim($source->name) === trim((string) $selectedFunding))
+                        )
+                            <option value="{{ $selectedFunding }}" selected>
+                                {{ $selectedFunding }}
+                            </option>
+                        @endif
+                    </select>
+
+                    @error('funding_source')
+                        <p class="tr-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                {{-- PROVINSI PELATIHAN --}}
+                <div class="tr-field">
+                    <label for="province_id">Provinsi Pelatihan</label>
 
                     <select
                         id="province_id"
                         name="province_id"
                         class="tr-control @error('province_id') input-error @enderror"
-                        required
                         @error('province_id') aria-invalid="true" @enderror
                     >
                         <option value="">Pilih provinsi pelatihan</option>
@@ -922,12 +1087,7 @@
                         @foreach ($provinces as $province)
                             <option
                                 value="{{ $province->id }}"
-                                @selected(
-                                    (string) old(
-                                        'province_id',
-                                        $training->province_id
-                                    ) === (string) $province->id
-                                )
+                                @selected((string) $provinceId === (string) $province->id)
                             >
                                 {{ $province->name }}
                             </option>
@@ -937,10 +1097,50 @@
                     @error('province_id')
                         <p class="tr-error">{{ $message }}</p>
                     @enderror
+                </div>
+
+                {{-- KABUPATEN/KOTA PELATIHAN --}}
+                <div class="tr-field">
+                    <label for="district">Kabupaten/Kota Pelatihan</label>
+
+                    <select
+                        id="district"
+                        name="district"
+                        class="tr-control @error('district') input-error @enderror"
+                        data-selected="{{ $selectedDistrict }}"
+                        @disabled(!$provinceId)
+                        @error('district') aria-invalid="true" @enderror
+                    >
+                        <option value="">
+                            {{ $provinceId ? 'Pilih kabupaten/kota (opsional)' : 'Pilih provinsi terlebih dahulu' }}
+                        </option>
+
+                        @foreach ($visibleDistricts as $district)
+                            <option
+                                value="{{ $district['name'] }}"
+                                @selected(
+                                    mb_strtolower(trim($district['name']))
+                                    === mb_strtolower($selectedDistrict)
+                                )
+                            >
+                                {{ $district['name'] }}
+                            </option>
+                        @endforeach
+
+                        @if ($selectedDistrict !== '' && !$districtKnown)
+                            <option value="{{ $selectedDistrict }}" selected>
+                                {{ $selectedDistrict }}
+                            </option>
+                        @endif
+                    </select>
+
+                    @error('district')
+                        <p class="tr-error">{{ $message }}</p>
+                    @enderror
 
                     <p class="tr-hint">
-                        Provinsi ini merupakan provinsi penyelenggaraan
-                        pelatihan, bukan provinsi asal masing-masing peserta.
+                        Lokasi pelaksanaan pelatihan, bukan kabupaten/kota
+                        asal peserta. Boleh dikosongkan.
                     </p>
                 </div>
 
@@ -972,7 +1172,7 @@
                         id="start_date"
                         type="date"
                         name="start_date"
-                        value="{{ old('start_date', $training->start_date?->format('Y-m-d')) }}"
+                        value="{{ old('start_date', $dateValue($training->start_date)) }}"
                         class="tr-control @error('start_date') input-error @enderror"
                         required
                         @error('start_date') aria-invalid="true" @enderror
@@ -991,7 +1191,7 @@
                         id="end_date"
                         type="date"
                         name="end_date"
-                        value="{{ old('end_date', $training->end_date?->format('Y-m-d')) }}"
+                        value="{{ old('end_date', $dateValue($training->end_date)) }}"
                         class="tr-control @error('end_date') input-error @enderror"
                         @error('end_date') aria-invalid="true" @enderror
                     >
@@ -1002,7 +1202,7 @@
                 </div>
 
                 {{-- DURASI MANUAL --}}
-                <div class="tr-field tr-full">
+                <div class="tr-field tr-full" id="duration_manual_anchor">
 
                     <div
                         class="tr-duration-box {{ $isManual ? 'is-manual' : '' }}"
@@ -1049,12 +1249,12 @@
                                     <p class="tr-error">{{ $message }}</p>
                                 @enderror
 
-                                <p class="tr-hint">
+                                <p class="tr-hint" id="durationHint">
                                     @if ($hasImportedDuration)
-                                        Durasi asli dari Excel:
-                                        <b>{{ $importedDuration }} hari</b>.
+                                        Durasi asli:
+                                        <b id="durationOriginalText">{{ $importedDuration }} hari</b>.
                                     @else
-                                        Belum ada durasi asli dari Excel.
+                                        Belum ada durasi asli dari tanggal/Excel.
                                     @endif
 
                                     Ubah durasi jika terdapat hari libur,
@@ -1071,8 +1271,8 @@
                                         id="resetDuration"
                                         @unless ($isManual) hidden @endunless
                                     >
-                                        Kembalikan ke durasi Excel
-                                        ({{ $importedDuration }} hari)
+                                        Kembalikan ke durasi asli
+                                        (<span id="resetDurationValue">{{ $importedDuration }}</span> hari)
                                     </button>
                                 @endif
 
@@ -1122,7 +1322,7 @@
 
             <div class="tr-actions">
 
-                <a href="{{ route('trainings.index') }}"
+                <a href="{{ route('trainings.index', $listFilters) }}"
                    class="tr-btn tr-btn-ghost">
 
                     <svg viewBox="0 0 24 24" fill="none"
@@ -1157,13 +1357,16 @@
     </form>
 
     <div class="tr-bottom" data-reveal>
-        Pastikan informasi pelatihan sudah benar sebelum menyimpan perubahan.
+        Pastikan seluruh informasi pelatihan sudah benar sebelum
+        menyimpan perubahan.
     </div>
 
 </div>
 
 <script>
 (function () {
+    const DISTRICTS = @json($districtData);
+
     function initializeTrainingForm() {
         const page = document.getElementById('tr');
 
@@ -1225,45 +1428,180 @@
 
         updateProgress();
 
-        /* DURASI MANUAL */
+        /* KABUPATEN/KOTA MENGIKUTI PROVINSI */
+        const provinceSelect = page.querySelector('#province_id');
+        const districtSelect = page.querySelector('#district');
+
+        function buildDistrictOptions(keepSelected) {
+            if (!provinceSelect || !districtSelect) {
+                return;
+            }
+
+            const provinceId = provinceSelect.value;
+            const selected = keepSelected
+                ? (districtSelect.dataset.selected || '').trim()
+                : '';
+
+            districtSelect.innerHTML = '';
+
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+
+            if (!provinceId) {
+                placeholder.textContent = 'Pilih provinsi terlebih dahulu';
+                districtSelect.appendChild(placeholder);
+                districtSelect.disabled = true;
+                return;
+            }
+
+            placeholder.textContent = 'Pilih kabupaten/kota (opsional)';
+            districtSelect.appendChild(placeholder);
+            districtSelect.disabled = false;
+
+            let found = false;
+
+            DISTRICTS
+                .filter(function (item) {
+                    return String(item.province_id) === String(provinceId);
+                })
+                .forEach(function (item) {
+                    const option = document.createElement('option');
+                    option.value = item.name;
+                    option.textContent = item.name;
+
+                    if (
+                        selected !== '' &&
+                        item.name.trim().toLowerCase() === selected.toLowerCase()
+                    ) {
+                        option.selected = true;
+                        found = true;
+                    }
+
+                    districtSelect.appendChild(option);
+                });
+
+            /* Nilai lama yang tidak ada di Master Data tetap ditampilkan */
+            if (selected !== '' && !found) {
+                const legacy = document.createElement('option');
+                legacy.value = selected;
+                legacy.textContent = selected;
+                legacy.selected = true;
+                districtSelect.appendChild(legacy);
+            }
+        }
+
+        if (provinceSelect && districtSelect) {
+            provinceSelect.addEventListener('change', function () {
+                districtSelect.dataset.selected = '';
+                buildDistrictOptions(false);
+            });
+        }
+
+        /* DURASI */
+        const startInput = page.querySelector('#start_date');
+        const endInput = page.querySelector('#end_date');
         const durationInput = page.querySelector('#duration_manual');
         const durationBox = page.querySelector('#durationBox');
         const durationBadge = page.querySelector('#durationBadge');
         const resetButton = page.querySelector('#resetDuration');
+        const resetValue = page.querySelector('#resetDurationValue');
+        const originalText = page.querySelector('#durationOriginalText');
+
+        function isManualNow() {
+            if (!durationInput) {
+                return false;
+            }
+
+            const original = durationInput.dataset.original;
+            const current = durationInput.value;
+
+            return (
+                original !== '' &&
+                current !== '' &&
+                Number(current) !== Number(original)
+            );
+        }
 
         function refreshDurationState() {
             if (!durationInput) {
                 return;
             }
 
-            const original = durationInput.dataset.original;
-            const current = durationInput.value;
-
-            const isManual =
-                original !== '' &&
-                current !== '' &&
-                Number(current) !== Number(original);
+            const manual = isManualNow();
 
             if (durationBox) {
-                durationBox.classList.toggle('is-manual', isManual);
+                durationBox.classList.toggle('is-manual', manual);
             }
 
             if (durationBadge) {
-                durationBadge.hidden = !isManual;
+                durationBadge.hidden = !manual;
             }
 
             if (resetButton) {
-                resetButton.hidden = !isManual;
+                resetButton.hidden = !manual;
             }
         }
 
-        if (durationInput) {
-            durationInput.addEventListener(
-                'input',
-                refreshDurationState
-            );
+        function calculateDays() {
+            if (!startInput || !endInput || !startInput.value || !endInput.value) {
+                return null;
+            }
+
+            const start = new Date(startInput.value + 'T00:00:00');
+            const end = new Date(endInput.value + 'T00:00:00');
+
+            if (isNaN(start) || isNaN(end) || end < start) {
+                return null;
+            }
+
+            return Math.round((end - start) / 86400000) + 1;
+        }
+
+        /*
+         * Saat tanggal berubah dan durasi belum diubah manual,
+         * durasi mengikuti hasil hitung tanggal baru.
+         */
+        function onDatesChange() {
+            if (!durationInput) {
+                return;
+            }
+
+            const days = calculateDays();
+
+            if (days === null) {
+                return;
+            }
+
+            const wasManual = isManualNow();
+
+            durationInput.dataset.original = String(days);
+
+            if (!wasManual) {
+                durationInput.value = String(days);
+            }
+
+            if (resetValue) {
+                resetValue.textContent = days;
+            }
+
+            if (originalText) {
+                originalText.textContent = days + ' hari';
+            }
 
             refreshDurationState();
+        }
+
+        if (durationInput) {
+            durationInput.addEventListener('input', refreshDurationState);
+            refreshDurationState();
+        }
+
+        if (startInput) {
+            startInput.addEventListener('change', onDatesChange);
+        }
+
+        if (endInput) {
+            endInput.addEventListener('change', onDatesChange);
         }
 
         if (resetButton && durationInput) {
@@ -1286,13 +1624,12 @@
 
         const originalButtonContent = submitButton.innerHTML;
 
-        form.addEventListener('submit', function (event) {
+        form.addEventListener('submit', function () {
             if (!form.checkValidity()) {
                 return;
             }
 
             if (submitButton.disabled) {
-                event.preventDefault();
                 return;
             }
 
@@ -1319,6 +1656,18 @@
             submitButton.disabled = false;
             submitButton.innerHTML = originalButtonContent;
         });
+
+        /* ANCHOR #duration_manual DARI TOMBOL "EDIT DURASI" */
+        if (window.location.hash === '#duration_manual' && durationInput) {
+            setTimeout(function () {
+                durationInput.scrollIntoView({
+                    behavior: reduceMotion ? 'auto' : 'smooth',
+                    block: 'center'
+                });
+
+                durationInput.focus();
+            }, 250);
+        }
     }
 
     if (document.readyState === 'loading') {

@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Data Pelatihan')
@@ -11,717 +10,172 @@
 
 <style>
     .tp {
-        --navy: #081B33;
-        --midnight: #0B2545;
-        --royal: #2457D6;
-        --electric: #3478F6;
-        --soft: #EAF2FF;
-        --ice: #F3F7FC;
-        --slate: #64748B;
-        --text: #14243A;
-        --border: #E1E9F2;
-        --cyan: #38C6E8;
-        --danger: #B42335;
-        --danger-bg: #FFF1F2;
-        --danger-line: #F7D1D5;
-        --ok: #0F6B4A;
-        --ok-bg: #E8F6EF;
-        --ok-line: #B7E2CC;
+        --navy: #081B33; --midnight: #0B2545; --royal: #2457D6; --electric: #3478F6;
+        --soft: #EAF2FF; --ice: #F3F7FC; --slate: #64748B; --text: #14243A;
+        --border: #E1E9F2; --cyan: #38C6E8;
+        --danger: #B42335; --danger-bg: #FFF1F2; --danger-line: #F7D1D5;
+        --ok: #0F6B4A; --ok-bg: #E8F6EF; --ok-line: #B7E2CC;
         --font-display: "Sora", "Segoe UI", Arial, sans-serif;
         --font-body: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
         --ease: cubic-bezier(.2, .7, .2, 1);
-
-        width: 100%;
-        color: var(--text);
-        font-family: var(--font-body);
-        font-size: 15px;
-        line-height: 1.65;
+        width: 100%; color: var(--text); font-family: var(--font-body); font-size: 15px; line-height: 1.65;
     }
-
-    .tp *, .tp *::before, .tp *::after {
-        box-sizing: border-box;
-    }
-
-    .tp button, .tp input, .tp select {
-        font: inherit;
-    }
-
-    .tp svg.i {
-        width: 1em;
-        height: 1em;
-        flex: none;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
-    .tp :focus-visible {
-        outline: 3px solid var(--cyan);
-        outline-offset: 3px;
-        border-radius: 6px;
-    }
+    .tp *, .tp *::before, .tp *::after { box-sizing: border-box; }
+    .tp button, .tp input, .tp select { font: inherit; }
+    .tp svg.i { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .tp :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; border-radius: 6px; }
 
     /* HEADER */
     .tp .head {
-        position: relative;
-        isolation: isolate;
-        overflow: hidden;
-        display: grid;
-        grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr);
-        align-items: end;
-        gap: clamp(20px, 4vw, 56px);
-        margin-bottom: 28px;
-        padding: clamp(28px, 4vw, 48px);
-        border-radius: 24px;
-        color: #fff;
+        position: relative; isolation: isolate; overflow: hidden; display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); align-items: end;
+        gap: clamp(20px, 4vw, 56px); margin-bottom: 28px; padding: clamp(28px, 4vw, 48px);
+        border-radius: 24px; color: #fff;
         background: linear-gradient(120deg, var(--navy) 0%, var(--midnight) 60%, #173d86 100%);
         animation: tpRise .8s var(--ease) both;
     }
-
     .tp .head::before {
-        content: "";
-        position: absolute;
-        z-index: -1;
-        right: -90px;
-        top: -110px;
-        width: 340px;
-        height: 340px;
-        border-radius: 50%;
-        background: var(--royal);
-        opacity: .45;
-        filter: blur(60px);
+        content: ""; position: absolute; z-index: -1; right: -90px; top: -110px; width: 340px; height: 340px;
+        border-radius: 50%; background: var(--royal); opacity: .45; filter: blur(60px);
         animation: tpDrift 24s ease-in-out infinite alternate;
     }
-
-    .tp .head h1 {
-        margin: 0 0 12px;
-        font-family: var(--font-display);
-        font-weight: 800;
-        font-size: clamp(2rem, 4.6vw, 3.4rem);
-        line-height: 1.08;
-        letter-spacing: -.035em;
-    }
-
-    .tp .head h1 span {
-        display: block;
-        color: var(--cyan);
-    }
-
-    .tp .head p {
-        max-width: 520px;
-        margin: 0;
-        font-size: 15px;
-        line-height: 1.8;
-        color: rgba(255,255,255,.82);
-    }
-
-    .tp .head-stat {
-        padding: 20px 24px;
-        border-radius: 18px;
-        border: 1px solid rgba(255,255,255,.2);
-        background: rgba(255,255,255,.08);
-    }
-
-    .tp .head-stat small {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        color: rgba(255,255,255,.78);
-    }
-
-    .tp .head-stat small .i {
-        font-size: 18px;
-        color: var(--cyan);
-    }
-
-    .tp .head-stat strong {
-        display: block;
-        margin-top: 6px;
-        font-family: var(--font-display);
-        font-weight: 800;
-        font-size: clamp(2.6rem, 5vw, 3.8rem);
-        line-height: 1;
-        letter-spacing: -.04em;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .tp .head-stat span {
-        font-size: 13px;
-        color: rgba(255,255,255,.7);
-    }
+    .tp .head h1 { margin: 0 0 12px; font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.08; letter-spacing: -.035em; }
+    .tp .head h1 span { display: block; color: var(--cyan); }
+    .tp .head p { max-width: 520px; margin: 0; font-size: 15px; line-height: 1.8; color: rgba(255,255,255,.82); }
+    .tp .head-stat { padding: 20px 24px; border-radius: 18px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); }
+    .tp .head-stat small { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.78); }
+    .tp .head-stat small .i { font-size: 18px; color: var(--cyan); }
+    .tp .head-stat strong { display: block; margin-top: 6px; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.6rem, 5vw, 3.8rem); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .tp .head-stat span { font-size: 13px; color: rgba(255,255,255,.7); }
 
     /* NOTIFICATION */
-    .tp .notice {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
-        margin-bottom: 18px;
-        padding: 15px 18px;
-        border-radius: 14px;
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-    .tp .notice > .i {
-        margin-top: 3px;
-        font-size: 19px;
-    }
-
-    .tp .notice ul {
-        margin: 6px 0 0;
-        padding-left: 20px;
-    }
-
-    .tp .notice-success {
-        color: var(--ok);
-        background: var(--ok-bg);
-        border: 1px solid var(--ok-line);
-    }
-
-    .tp .notice-error {
-        color: var(--danger);
-        background: var(--danger-bg);
-        border: 1px solid var(--danger-line);
-    }
+    .tp .notice { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; padding: 15px 18px; border-radius: 14px; font-size: 14px; line-height: 1.7; }
+    .tp .notice > .i { margin-top: 3px; font-size: 19px; }
+    .tp .notice ul { margin: 6px 0 0; padding-left: 20px; }
+    .tp .notice-success { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line); }
+    .tp .notice-error { color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); }
 
     /* FILTER */
-    .tp .fbox {
-        margin-bottom: 18px;
-        padding: 20px;
-        border: 1px solid var(--border);
-        border-radius: 18px;
-        background: #fff;
-    }
-
-    .tp .fbox form {
-        display: grid;
-        gap: 16px;
-    }
-
-    .tp .fbox label.t {
-        display: block;
-        margin-bottom: 8px;
-        font-family: var(--font-display);
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--navy);
-    }
-
-    .tp .fgrid {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 14px;
-    }
-
-    .tp .fgrid > div {
-        min-width: 0;
-    }
-
-    .tp .fgrid label {
-        display: block;
-        margin-bottom: 6px;
-        font-size: 13px;
-        font-weight: 700;
-        color: #40536a;
-    }
-
-    .tp .fact {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-
-    .tp .field {
-        position: relative;
-        flex: 1;
-        min-width: 0;
-    }
-
-    .tp .field .i {
-        position: absolute;
-        left: 14px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 18px;
-        color: var(--slate);
-        pointer-events: none;
-    }
-
+    .tp .fbox { margin-bottom: 18px; padding: 20px; border: 1px solid var(--border); border-radius: 18px; background: #fff; }
+    .tp .fbox form { display: grid; gap: 16px; }
+    .tp .fbox label.t { display: block; margin-bottom: 8px; font-family: var(--font-display); font-size: 14px; font-weight: 600; color: var(--navy); }
+    .tp .fgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .tp .fgrid > div { min-width: 0; }
+    .tp .fgrid label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: #40536a; }
+    .tp .fact { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .tp .field { position: relative; flex: 1; min-width: 0; }
+    .tp .field .i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--slate); pointer-events: none; }
     .tp .input, .tp .select {
-        display: block;
-        width: 100%;
-        height: 50px;
-        padding: 0 14px;
-        color: var(--text);
-        background: var(--ice);
-        border: 1.5px solid var(--border);
-        border-radius: 12px;
-        font-size: 14px;
+        display: block; width: 100%; height: 50px; padding: 0 14px; color: var(--text); background: var(--ice);
+        border: 1.5px solid var(--border); border-radius: 12px; font-size: 14px;
         transition: border-color .2s, box-shadow .2s, background .2s;
     }
-
-    .tp .input {
-        padding-left: 42px;
-    }
-
-    .tp .select {
-        cursor: pointer;
-    }
-
-    .tp .select:disabled {
-        opacity: .6;
-        cursor: not-allowed;
-    }
-
-    .tp .input::placeholder {
-        color: #8796aa;
-    }
-
-    .tp .input:hover, .tp .select:hover {
-        border-color: #c5d3e4;
-    }
-
-    .tp .input:focus, .tp .select:focus {
-        outline: none;
-        background: #fff;
-        border-color: var(--electric);
-        box-shadow: 0 0 0 4px rgba(52,120,246,.16);
-    }
+    .tp .input { padding-left: 42px; }
+    .tp .select { cursor: pointer; text-overflow: ellipsis; }
+    .tp .select:disabled { opacity: .6; cursor: not-allowed; }
+    .tp .input::placeholder { color: #8796aa; }
+    .tp .input:hover, .tp .select:hover { border-color: #c5d3e4; }
+    .tp .input:focus, .tp .select:focus { outline: none; background: #fff; border-color: var(--electric); box-shadow: 0 0 0 4px rgba(52,120,246,.16); }
 
     /* BUTTONS */
     .tp .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        min-height: 50px;
-        padding: 10px 18px;
-        border: 1.5px solid transparent;
-        border-radius: 12px;
-        font-family: var(--font-display);
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        white-space: nowrap;
-        cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 10px 18px;
+        border: 1.5px solid transparent; border-radius: 12px; font-family: var(--font-display); font-size: 14px; font-weight: 600;
+        text-decoration: none; white-space: nowrap; cursor: pointer;
         transition: transform .2s var(--ease), box-shadow .2s, background .2s, color .2s, border-color .2s;
     }
-
-    .tp .btn .i {
-        font-size: 17px;
-    }
-
-    .tp .btn:active {
-        transform: scale(.97);
-    }
-
-    .tp .btn-primary {
-        color: #fff;
-        background: linear-gradient(110deg, var(--royal), var(--electric));
-        box-shadow: 0 10px 22px rgba(36,87,214,.28);
-    }
-
-    .tp .btn-primary:hover {
-        color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 14px 28px rgba(36,87,214,.38);
-    }
-
-    .tp .btn-secondary {
-        color: var(--royal);
-        background: #fff;
-        border-color: #C5D6F5;
-    }
-
-    .tp .btn-secondary:hover {
-        color: var(--royal);
-        background: var(--soft);
-        transform: translateY(-2px);
-    }
-
-    .tp .btn-ghost {
-        color: var(--slate);
-        background: transparent;
-    }
-
-    .tp .btn-ghost:hover {
-        color: var(--navy);
-        background: var(--ice);
-    }
-
-    .tp .btn-danger {
-        color: var(--danger);
-        background: var(--danger-bg);
-        border-color: var(--danger-line);
-    }
-
-    .tp .btn-danger:hover {
-        color: #fff;
-        background: var(--danger);
-        border-color: var(--danger);
-        transform: translateY(-2px);
-    }
-
-    .tp .btn-sm {
-        min-height: 38px;
-        padding: 7px 13px;
-        font-size: 13px;
-        border-radius: 10px;
-    }
+    .tp .btn .i { font-size: 17px; }
+    .tp .btn:active { transform: scale(.97); }
+    .tp .btn-primary { color: #fff; background: linear-gradient(110deg, var(--royal), var(--electric)); box-shadow: 0 10px 22px rgba(36,87,214,.28); }
+    .tp .btn-primary:hover { color: #fff; transform: translateY(-2px); box-shadow: 0 14px 28px rgba(36,87,214,.38); }
+    .tp .btn-secondary { color: var(--royal); background: #fff; border-color: #C5D6F5; }
+    .tp .btn-secondary:hover { color: var(--royal); background: var(--soft); transform: translateY(-2px); }
+    .tp .btn-ghost { color: var(--slate); background: transparent; }
+    .tp .btn-ghost:hover { color: var(--navy); background: var(--ice); }
+    .tp .btn-danger { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-line); }
+    .tp .btn-danger:hover { color: #fff; background: var(--danger); border-color: var(--danger); transform: translateY(-2px); }
+    .tp .btn-sm { min-height: 38px; padding: 7px 13px; font-size: 13px; border-radius: 10px; }
 
     /* ACTIVE FILTER */
-    .tp .active-filter {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-bottom: 14px;
-    }
-
-    .tp .active-filter > span {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--slate);
-    }
-
-    .tp .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 6px 12px;
-        border-radius: 999px;
-        background: var(--soft);
-        border: 1px solid #D3E2FB;
-        color: var(--royal);
-        font-size: 13px;
-        font-weight: 700;
-    }
-
-    .tp .chip .i {
-        font-size: 14px;
-    }
+    .tp .active-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .tp .active-filter > span { font-size: 13px; font-weight: 600; color: var(--slate); }
+    .tp .chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: var(--soft); border: 1px solid #D3E2FB; color: var(--royal); font-size: 13px; font-weight: 700; }
+    .tp .chip .i { font-size: 14px; }
 
     /* TABLE */
-    .tp .panel {
-        overflow: hidden;
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        background: #fff;
-        box-shadow: 0 18px 44px rgba(8,27,51,.07);
-    }
+    .tp .panel { overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: #fff; box-shadow: 0 18px 44px rgba(8,27,51,.07); }
+    .tp .panel-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+    .tp .panel-top strong { font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--navy); }
+    .tp .panel-top span { font-size: 12px; color: var(--slate); }
+    .tp .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+    .tp table { width: 100%; min-width: 1600px; margin: 0; border-collapse: collapse; }
+    .tp thead th { padding: 15px 16px; background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-align: left; white-space: nowrap; }
+    .tp tbody td { padding: 16px; border-bottom: 1px solid #EBF0F6; font-size: 14px; color: #33465C; vertical-align: middle; }
+    .tp tbody tr { transition: background .2s; }
+    .tp tbody tr:hover { background: #F5F9FF; }
+    .tp tbody tr:last-child td { border-bottom: 0; }
+    .tp td.no { font-weight: 700; color: #7C8DA3; font-variant-numeric: tabular-nums; }
+    .tp td.nm { font-weight: 700; color: var(--navy); }
 
-    .tp .panel-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 18px 24px;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .tp .panel-top strong {
-        font-family: var(--font-display);
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--navy);
-    }
-
-    .tp .panel-top span {
-        font-size: 12px;
-        color: var(--slate);
-    }
-
-    .tp .table-wrap {
-        width: 100%;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: thin;
-    }
-
-    .tp table {
-        width: 100%;
-        min-width: 1120px;
-        margin: 0;
-        border-collapse: collapse;
-    }
-
-    .tp thead th {
-        padding: 15px 16px;
-        background: var(--navy);
-        color: #fff;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-align: left;
-        white-space: nowrap;
-    }
-
-    .tp tbody td {
-        padding: 16px;
-        border-bottom: 1px solid #EBF0F6;
-        font-size: 14px;
-        color: #33465C;
-        vertical-align: middle;
-    }
-
-    .tp tbody tr {
-        transition: background .2s;
-    }
-
-    .tp tbody tr:hover {
-        background: #F5F9FF;
-    }
-
-    .tp tbody tr:last-child td {
-        border-bottom: 0;
-    }
-
-    .tp td.no {
-        width: 60px;
-        font-weight: 700;
-        color: #7C8DA3;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .tp td.nm {
-        min-width: 240px;
-        font-weight: 700;
-        color: var(--navy);
-    }
-
-    .tp td.dt {
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .tp .actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        white-space: nowrap;
-    }
-
-    .tp .actions form {
-        margin: 0;
-    }
-
-    .tp .empty {
-        padding: 56px 20px;
-        text-align: center;
-        color: var(--slate);
-        line-height: 1.8;
-    }
-
-    .tp .empty .ic {
-        display: grid;
-        place-items: center;
-        width: 60px;
-        height: 60px;
-        margin: 0 auto 14px;
-        border-radius: 18px;
-        background: var(--soft);
-        color: var(--royal);
-        font-size: 28px;
-    }
-
-    .tp .empty strong {
-        display: block;
-        margin-bottom: 4px;
-        font-family: var(--font-display);
-        font-size: 17px;
-        color: var(--navy);
-    }
+    /* Kolom No. dan Nama Pelatihan tetap terlihat saat tabel digeser */
+    .tp thead th:nth-child(1), .tp td.no { width: 60px; min-width: 60px; max-width: 60px; }
+    .tp thead th:nth-child(2), .tp td.nm { min-width: 260px; max-width: 320px; }
+    .tp thead th:nth-child(1), .tp td.no { position: sticky; left: 0; z-index: 2; }
+    .tp thead th:nth-child(2), .tp td.nm { position: sticky; left: 60px; z-index: 2; }
+    .tp thead th:nth-child(1), .tp thead th:nth-child(2) { z-index: 3; }
+    .tp td.no, .tp td.nm { background: #fff; transition: background .2s; }
+    .tp tbody tr:hover td.no, .tp tbody tr:hover td.nm { background: #F5F9FF; }
+    .tp thead th:nth-child(2), .tp td.nm { box-shadow: 1px 0 0 var(--border), 10px 0 14px -10px rgba(8,27,51,.28); }
+    .tp td.dt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tp .actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .tp .actions form { margin: 0; }
+    .tp .empty { padding: 56px 20px; text-align: center; color: var(--slate); line-height: 1.8; }
+    .tp .empty .ic { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 18px; background: var(--soft); color: var(--royal); font-size: 28px; }
+    .tp .empty strong { display: block; margin-bottom: 4px; font-family: var(--font-display); font-size: 17px; color: var(--navy); }
 
     /* PAGINATION */
-    .tp .pager {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 14px;
-        padding: 16px 24px;
-        border-top: 1px solid var(--border);
-        overflow-x: auto;
-    }
-
-    .tp .pager p {
-        margin: 0;
-        font-size: 13px;
-        color: var(--slate);
-    }
-
-    .tp .pager nav, .tp .pager nav > div:last-child {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-
-    .tp .pager nav > div:first-child {
-        display: none;
-    }
-
+    .tp .pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 16px 24px; border-top: 1px solid var(--border); overflow-x: auto; }
+    .tp .pager p { margin: 0; font-size: 13px; color: var(--slate); }
+    .tp .pager nav, .tp .pager nav > div:last-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .tp .pager nav > div:first-child { display: none; }
     .tp .pager a, .tp .pager span {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 38px;
-        min-height: 38px;
-        padding: 6px 10px;
-        color: var(--royal);
-        background: var(--ice);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        font-size: 13px;
-        text-decoration: none;
-        transition: .2s;
+        display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; padding: 6px 10px;
+        color: var(--royal); background: var(--ice); border: 1px solid var(--border); border-radius: 10px; font-size: 13px; text-decoration: none; transition: .2s;
     }
+    .tp .pager a:hover { color: #fff; background: var(--royal); border-color: var(--royal); }
+    .tp .pager span[aria-current="page"] span { color: #fff; background: var(--royal); border-color: var(--royal); }
+    .tp .pager svg { width: 17px; height: 17px; }
 
-    .tp .pager a:hover {
-        color: #fff;
-        background: var(--royal);
-        border-color: var(--royal);
-    }
-
-    .tp .pager span[aria-current="page"] span {
-        color: #fff;
-        background: var(--royal);
-        border-color: var(--royal);
-    }
-
-    .tp .pager svg {
-        width: 17px;
-        height: 17px;
-    }
-
-    @keyframes tpRise {
-        from {
-            opacity: 0;
-            transform: translate3d(0, 18px, 0);
-        }
-        to {
-            opacity: 1;
-            transform: none;
-        }
-    }
-
-    @keyframes tpDrift {
-        to {
-            transform: translate3d(-40px, 40px, 0);
-        }
-    }
+    @keyframes tpRise { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: none; } }
+    @keyframes tpDrift { to { transform: translate3d(-40px, 40px, 0); } }
 
     /* RESPONSIVE */
-    @media (max-width: 1200px) {
-        .tp .fgrid {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-    }
-
     @media (max-width: 992px) {
-        .tp .head {
-            grid-template-columns: 1fr;
-        }
-
-        .tp .fgrid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
+        .tp .head { grid-template-columns: 1fr; }
+        .tp .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-
     @media (max-width: 760px) {
-        .tp .fgrid {
-            grid-template-columns: 1fr;
-        }
-
-        .tp .fact .btn {
-            flex: 1;
-        }
-
-        .tp .panel-top {
-            align-items: flex-start;
-            flex-direction: column;
-            gap: 2px;
-            padding: 16px;
-        }
-
-        .tp .panel-top span {
-            display: none;
-        }
-
-        .tp .table-wrap {
-            overflow: visible;
-        }
-
-        .tp table {
-            display: block;
-            min-width: 0;
-        }
-
-        .tp thead {
-            display: none;
-        }
-
-        .tp tbody {
-            display: grid;
-            gap: 12px;
-            padding: 12px;
-        }
-
-        .tp tbody tr {
-            display: block;
-            overflow: hidden;
-            border: 1px solid var(--border);
-            border-radius: 14px;
-        }
-
-        .tp tbody td {
-            display: grid;
-            grid-template-columns: 112px minmax(0, 1fr);
-            gap: 10px;
-            padding: 11px 14px;
-            font-size: 14px;
-            border-bottom: 1px solid #EDF1F5;
-        }
-
-        .tp tbody td[data-label]::before {
-            content: attr(data-label);
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--slate);
-        }
-
-        .tp tbody tr td:last-child {
-            border-bottom: 0;
-        }
-
-        .tp td.no, .tp td.nm {
-            width: auto;
-            min-width: 0;
-        }
-
-        .tp td.empty {
-            display: block;
-        }
-
-        .tp .actions .btn {
-            flex: 1;
-        }
-
-        .tp .pager {
-            padding: 14px 16px;
-        }
+        .tp .fgrid { grid-template-columns: 1fr; }
+        .tp .fact .btn { flex: 1; }
+        .tp .panel-top { align-items: flex-start; flex-direction: column; gap: 2px; padding: 16px; }
+        .tp .panel-top span { display: none; }
+        .tp .table-wrap { overflow: visible; }
+        .tp table { display: block; min-width: 0; }
+        .tp thead { display: none; }
+        .tp tbody { display: grid; gap: 12px; padding: 12px; }
+        .tp tbody tr { display: block; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; }
+        .tp tbody td { display: grid; grid-template-columns: 125px minmax(0, 1fr); gap: 10px; padding: 11px 14px; font-size: 14px; border-bottom: 1px solid #EDF1F5; }
+        .tp tbody td[data-label]::before { content: attr(data-label); font-size: 13px; font-weight: 600; color: var(--slate); }
+        .tp tbody tr td:last-child { border-bottom: 0; }
+        .tp thead th, .tp td.no, .tp td.nm { position: static; box-shadow: none; }
+        .tp td.no, .tp td.nm { width: auto; min-width: 0; max-width: none; background: transparent; }
+        .tp td.empty { display: block; }
+        .tp .actions { flex-wrap: wrap; }
+        .tp .actions .btn { flex: 1; }
+        .tp .pager { padding: 14px 16px; }
     }
-
     @media (prefers-reduced-motion: reduce) {
-        .tp *, .tp *::before, .tp *::after {
-            animation: none !important;
-            transition-duration: .01ms !important;
-        }
+        .tp *, .tp *::before, .tp *::after { animation: none !important; transition-duration: .01ms !important; }
     }
 </style>
 
@@ -733,11 +187,13 @@
     $trainingName = $trainingName ?? '';
     $province = $province ?? '';
     $district = $district ?? '';
+    $trainingForm = $trainingForm ?? '';
     $fundingSource = $fundingSource ?? '';
 
     $trainingNames = $trainingNames ?? collect();
     $provinces = $provinces ?? collect();
     $districts = $districts ?? collect();
+    $trainingForms = $trainingForms ?? collect();
     $fundingSources = $fundingSources ?? collect();
 
     $hasFilter = $search !== ''
@@ -745,6 +201,7 @@
         || $trainingName !== ''
         || $province !== ''
         || $district !== ''
+        || $trainingForm !== ''
         || $fundingSource !== '';
 
     $listQuery = array_filter([
@@ -753,8 +210,28 @@
         'training_name' => $trainingName,
         'province' => $province,
         'district' => $district,
+        'training_form' => $trainingForm,
         'funding_source' => $fundingSource,
     ], fn ($v) => $v !== '' && $v !== null);
+
+    /*
+     * Nilai kosong, NULL, atau "-" ditampilkan sebagai "-".
+     */
+    $show = fn ($value) => (filled($value) && trim((string) $value) !== '-')
+        ? trim((string) $value)
+        : '-';
+
+    /*
+     * Label pilihan filter: "-" berarti belum diisi.
+     */
+    $optionLabel = fn ($value) => $value === '-' ? '- (Belum diisi)' : $value;
+
+    /*
+     * Teks pilihan dropdown dipendekkan agar daftar pilihan tidak
+     * melebar keluar halaman. Nilai asli tetap dipakai untuk filter
+     * dan tampil utuh saat kursor diarahkan ke pilihan.
+     */
+    $short = fn ($value, $limit = 55) => \Illuminate\Support\Str::limit((string) $value, $limit, '…');
 @endphp
 
 <div class="tp">
@@ -765,7 +242,7 @@
             <h1>Data pelatihan <span>terkelola rapi.</span></h1>
             <p>
                 Kelola dan pantau seluruh program pelatihan yang telah terdaftar dalam sistem.
-                Provinsi yang ditampilkan merupakan provinsi lokasi/program pelatihan.
+                Informasi mencakup identitas, penyelenggara, dan lokasi pelaksanaan pelatihan.
             </p>
         </div>
 
@@ -777,9 +254,7 @@
                 </svg>
                 Total pelatihan
             </small>
-            <strong id="tp-counter" data-target="{{ $trainings->total() }}">
-                {{ $trainings->total() }}
-            </strong>
+            <strong id="tp-counter" data-target="{{ $trainings->total() }}">{{ $trainings->total() }}</strong>
             <span>{{ $hasFilter ? 'Sesuai pencarian atau filter' : 'Seluruh data terdaftar' }}</span>
         </div>
     </header>
@@ -843,7 +318,7 @@
                         name="search"
                         value="{{ $search }}"
                         class="input"
-                        placeholder="Nama, kategori, kerja sama, angkatan, sumber dana"
+                        placeholder="Nama, bentuk, instansi, penyelenggara, lokasi, kategori, angkatan"
                     >
                 </div>
             </div>
@@ -855,12 +330,8 @@
                     <label for="year">Tahun</label>
                     <select name="year" id="year" class="select" data-cascade>
                         <option value="">Semua Tahun</option>
-
                         @foreach ($years as $availableYear)
-                            <option
-                                value="{{ $availableYear }}"
-                                @selected((string) $year === (string) $availableYear)
-                            >
+                            <option value="{{ $availableYear }}" @selected((string) $year === (string) $availableYear)>
                                 {{ $availableYear }}
                             </option>
                         @endforeach
@@ -875,17 +346,11 @@
                         id="training_name"
                         class="select"
                         data-cascade
-                        data-resets="province,district,funding_source"
+                        data-resets="province,district,training_form,funding_source"
                     >
                         <option value="">Semua Pelatihan</option>
-
                         @foreach ($trainingNames as $item)
-                            <option
-                                value="{{ $item }}"
-                                @selected($trainingName === $item)
-                            >
-                                {{ $item }}
-                            </option>
+                            <option value="{{ $item }}" title="{{ $item }}" @selected($trainingName === $item)>{{ $short($item) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -898,40 +363,45 @@
                         id="province"
                         class="select"
                         data-cascade
-                        data-resets="district,funding_source"
+                        data-resets="district,training_form,funding_source"
                     >
                         <option value="">Semua Provinsi Pelatihan</option>
-
                         @foreach ($provinces as $item)
-                            <option
-                                value="{{ $item }}"
-                                @selected($province === $item)
-                            >
-                                {{ $item }}
-                            </option>
+                            <option value="{{ $item }}" title="{{ $item }}" @selected($province === $item)>{{ $short($item, 40) }}</option>
                         @endforeach
                     </select>
                 </div>
 
-                {{-- KABUPATEN/KOTA --}}
+                {{-- KABUPATEN/KOTA PELATIHAN --}}
                 <div>
-                    <label for="district">Kabupaten/Kota</label>
+                    <label for="district">Kabupaten/Kota Pelatihan</label>
                     <select
                         name="district"
                         id="district"
                         class="select"
                         data-cascade
+                        data-resets="training_form,funding_source"
+                    >
+                        <option value="">Semua Kabupaten/Kota Pelatihan</option>
+                        @foreach ($districts as $item)
+                            <option value="{{ $item }}" title="{{ $item }}" @selected($district === $item)>{{ $short($optionLabel($item), 40) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- BENTUK PELATIHAN --}}
+                <div>
+                    <label for="training_form">Bentuk Pelatihan</label>
+                    <select
+                        name="training_form"
+                        id="training_form"
+                        class="select"
+                        data-cascade
                         data-resets="funding_source"
                     >
-                        <option value="">Semua Kab/Kota</option>
-
-                        @foreach ($districts as $item)
-                            <option
-                                value="{{ $item }}"
-                                @selected($district === $item)
-                            >
-                                {{ $item }}
-                            </option>
+                        <option value="">Semua Bentuk Pelatihan</option>
+                        @foreach ($trainingForms as $item)
+                            <option value="{{ $item }}" @selected($trainingForm === $item)>{{ $optionLabel($item) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -941,14 +411,8 @@
                     <label for="funding_source">Sumber Dana</label>
                     <select name="funding_source" id="funding_source" class="select">
                         <option value="">Semua Sumber Dana</option>
-
                         @foreach ($fundingSources as $item)
-                            <option
-                                value="{{ $item }}"
-                                @selected($fundingSource === $item)
-                            >
-                                {{ $item }}
-                            </option>
+                            <option value="{{ $item }}" title="{{ $item }}" @selected($fundingSource === $item)>{{ $short($item, 40) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -988,33 +452,27 @@
         </span>
 
         @if ($trainingName !== '')
-            <span class="chip">
-                Pelatihan: {{ $trainingName }}
-            </span>
+            <span class="chip">Pelatihan: {{ $trainingName }}</span>
         @endif
 
         @if ($province !== '')
-            <span class="chip">
-                Provinsi Pelatihan: {{ $province }}
-            </span>
+            <span class="chip">Provinsi Pelatihan: {{ $province }}</span>
         @endif
 
         @if ($district !== '')
-            <span class="chip">
-                Kabupaten/Kota: {{ $district }}
-            </span>
+            <span class="chip">Kabupaten/Kota Pelatihan: {{ $optionLabel($district) }}</span>
+        @endif
+
+        @if ($trainingForm !== '')
+            <span class="chip">Bentuk Pelatihan: {{ $optionLabel($trainingForm) }}</span>
         @endif
 
         @if ($fundingSource !== '')
-            <span class="chip">
-                Sumber Dana: {{ $fundingSource }}
-            </span>
+            <span class="chip">Sumber Dana: {{ $fundingSource }}</span>
         @endif
 
         @if ($search !== '')
-            <span class="chip">
-                Kata kunci: {{ $search }}
-            </span>
+            <span class="chip">Kata kunci: {{ $search }}</span>
         @endif
     </div>
 
@@ -1032,9 +490,12 @@
                     <tr>
                         <th scope="col">No.</th>
                         <th scope="col">Nama Pelatihan</th>
+                        <th scope="col">Bentuk Pelatihan</th>
+                        <th scope="col">Instansi</th>
+                        <th scope="col">Penyelenggara</th>
                         <th scope="col">Provinsi Pelatihan</th>
+                        <th scope="col">Kabupaten/Kota Pelatihan</th>
                         <th scope="col">Kategori</th>
-                        <th scope="col">Kerja Sama</th>
                         <th scope="col">Angkatan</th>
                         <th scope="col">Sumber Dana</th>
                         <th scope="col">JPL</th>
@@ -1053,28 +514,44 @@
                             </td>
 
                             <td class="nm" data-label="Nama Pelatihan">
-                                {{ $training->name ?: '-' }}
+                                {{ $show($training->name) }}
                             </td>
 
-                            {{-- PROVINSI DIAMBIL DARI DATA PELATIHAN --}}
+                            {{-- BENTUK PELATIHAN: trainings.training_form --}}
+                            <td data-label="Bentuk Pelatihan">
+                                {{ $show($training->training_form) }}
+                            </td>
+
+                            {{-- INSTANSI: trainings.institution --}}
+                            <td data-label="Instansi">
+                                {{ $show($training->institution) }}
+                            </td>
+
+                            {{-- PENYELENGGARA: trainings.organizer --}}
+                            <td data-label="Penyelenggara">
+                                {{ $show($training->organizer) }}
+                            </td>
+
+                            {{-- PROVINSI PELATIHAN: trainings.province_id --}}
                             <td data-label="Provinsi Pelatihan">
-                                {{ $training->training_province_name ?? $training->province?->name ?? '-' }}
+                                {{ $show($training->training_province_name ?? $training->province?->name) }}
+                            </td>
+
+                            {{-- KABUPATEN/KOTA PELATIHAN: trainings.district --}}
+                            <td data-label="Kabupaten/Kota Pelatihan">
+                                {{ $show($training->district) }}
                             </td>
 
                             <td data-label="Kategori">
-                                {{ $training->category?->name ?? '-' }}
-                            </td>
-
-                            <td data-label="Kerja Sama">
-                                {{ $training->organizer ?: '-' }}
+                                {{ $show($training->category?->name) }}
                             </td>
 
                             <td data-label="Angkatan">
-                                {{ filled($training->batch_number) ? $training->batch_number : '-' }}
+                                {{ $show($training->batch_number) }}
                             </td>
 
                             <td data-label="Sumber Dana">
-                                {{ $training->funding_source ?: '-' }}
+                                {{ $show($training->funding_source) }}
                             </td>
 
                             <td data-label="JPL">
@@ -1150,7 +627,7 @@
 
                     @empty
                         <tr>
-                            <td colspan="11" class="empty">
+                            <td colspan="14" class="empty">
 
                                 <div class="ic">
                                     <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -1192,6 +669,7 @@
 </div>
 
 <script>
+    /* ANIMASI TOTAL */
     (function () {
         var el = document.getElementById('tp-counter');
 

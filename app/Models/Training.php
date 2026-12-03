@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\User;
-use App\Models\Province;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +12,10 @@ class Training extends Model
         'code',
         'name',
         'training_category_id',
+
+        // Data tambahan dari format Excel terbaru.
+        'training_form',
+        'institution',
 
         // Kolom lama dipertahankan untuk kompatibilitas.
         'field',
@@ -34,12 +36,12 @@ class Training extends Model
         'duration_adjusted_at',
         'duration_adjusted_by',
 
+        // Lokasi penyelenggaraan pelatihan.
         'district',
+        'province_id',
+
         'jpl',
         'description',
-
-        // Provinsi tempat pelatihan diselenggarakan.
-        'province_id',
     ];
 
     protected function casts(): array
@@ -47,12 +49,16 @@ class Training extends Model
         return [
             'training_category_id' => 'integer',
             'province_id' => 'integer',
+
             'start_date' => 'date',
             'end_date' => 'date',
+
             'duration_days' => 'integer',
             'duration_manual' => 'integer',
+
             'duration_adjusted_at' => 'datetime',
             'duration_adjusted_by' => 'integer',
+
             'jpl' => 'integer',
         ];
     }
